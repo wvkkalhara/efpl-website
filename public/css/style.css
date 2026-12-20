@@ -371,6 +371,7 @@ td:not(:first-child) { color: var(--ink); }
 .field select { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230f2018' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") right 14px center / 20px no-repeat; padding-right: 44px; }
 .field :is(input, select, textarea):focus { outline: 3px solid var(--violet); outline-offset: 1px; border-color: transparent; }
 .field textarea { min-height: 150px; resize: vertical; }
+.grecaptcha-badge { visibility: hidden; } /* allowed by Google because the form carries the notice */
 .form__note { margin: 16px 0 0; }
 .form__status { display: none; margin-top: 16px; padding: 14px 16px; border-radius: var(--r-s); background: var(--mint); color: var(--ink); font-weight: 560; }
 .form__status.is-visible { display: block; }

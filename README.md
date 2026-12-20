@@ -21,7 +21,7 @@ Website for EnerFab (Pvt) Ltd, a Sri Lankan biomass and renewable-energy enginee
 ```
 public/                 the website (everything Cloudflare serves)
 src/worker.js           Worker: serves public/, sends /api/inquiry to src/inquiry.js
-src/inquiry.js          secure form handler (Turnstile, validation, email via Resend)
+src/inquiry.js          secure form handler (reCAPTCHA, validation, email via Resend)
 wrangler.jsonc          Cloudflare config (Worker name must match the dashboard)
 tools/build.py          generates every page in public/, plus sitemap.xml, robots.txt, _headers, _redirects
 tools/articles.py       knowledge hub articles (text, key points, sources)
@@ -77,4 +77,6 @@ contact details blurred. Keep the originals in `new projects/`: that folder is i
 
 ### Turning on the inquiry form
 
-Until a real Turnstile site key is set, the form opens the visitor's email app instead of sending. To switch it on: create a Turnstile widget for enerfab.lk in Cloudflare, put its site key in `TURNSTILE_SITE_KEY` in `tools/build.py`, add the secrets `TURNSTILE_SECRET_KEY` and `RESEND_API_KEY` to the Worker in the Cloudflare dashboard, then rebuild and push.
+The form uses Google reCAPTCHA v3 (invisible). The page asks `GET /api/inquiry` whether sending is set up; until it is, or if anything fails, the visitor's email app opens with the message filled in.
+
+To switch it on, add two secrets to the `efpl-website` Worker in Cloudflare (Settings > Variables and Secrets): `RECAPTCHA_SECRET_KEY` from Google and `RESEND_API_KEY` from Resend, and verify enerfab.lk as a sending domain in Resend. No rebuild is needed. Never commit either value: this repository is public.

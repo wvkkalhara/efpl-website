@@ -170,29 +170,52 @@
     var qs = new URLSearchParams(window.location.search);
     if (qs.get('sent')) show('Thank you. Your inquiry has been sent and our engineers will be in touch.');
     if (qs.get('error')) show('Your inquiry could not be sent. Please email info@efpl.org or call +94 11 288 8821.');
+    var key = form.dataset.sitekey, email = form.dataset.mailto, prep = null;
+    // First touch of the form: ask the server if it can send, then load reCAPTCHA.
+    // Resolves to true (send from here) or false (use the visitor's email app).
+    var prepare = function () {
+      if (!prep) prep = fetch(form.action, { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j.ready) return false;
+        return new Promise(function (ok, no) {
+          var x = document.createElement('script');
+          x.src = 'https://www.google.com/recaptcha/api.js?render=' + key;
+          x.onload = function () { window.grecaptcha.ready(function () { ok(true); }); };
+          x.onerror = no;
+          setTimeout(no, 10000);
+          document.head.appendChild(x);
+        });
+      }).catch(function () { return false; });
+      return prep;
+    };
+    form.addEventListener('focusin', prepare, { once: true });
+    var byEmail = function (d) {
+      var lines = [['Name', 'name'], ['Company', 'company'], ['Email', 'email'], ['Phone', 'phone'], ['Interested in', 'interest']]
+        .filter(function (f) { return d.get(f[1]); }).map(function (f) { return f[0] + ': ' + d.get(f[1]); });
+      var url = 'mailto:' + email + '?subject=' + encodeURIComponent('Website inquiry' + (d.get('interest') ? ': ' + d.get('interest') : '')) +
+        '&body=' + encodeURIComponent(lines.join('\r\n') + '\r\n\r\n' + d.get('message'));
+      show('Your email app should open with the message ready. Press send there. If it does not open, call +94 11 288 8821 or ');
+      var a = document.createElement('a'); a.href = url; a.textContent = 'open the email yourself'; status.append(a, '.');
+      window.location.href = url;
+    };
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!form.reportValidity()) return;
       var d = new FormData(form);
-      if (form.dataset.mailto) {
-        var lines = [['Name', 'name'], ['Company', 'company'], ['Email', 'email'], ['Phone', 'phone'], ['Interested in', 'interest']]
-          .filter(function (f) { return d.get(f[1]); }).map(function (f) { return f[0] + ': ' + d.get(f[1]); });
-        window.location.href = 'mailto:' + form.dataset.mailto + '?subject=' + encodeURIComponent('Website inquiry' + (d.get('interest') ? ': ' + d.get('interest') : '')) +
-          '&body=' + encodeURIComponent(lines.join('\r\n') + '\r\n\r\n' + d.get('message'));
-        show('Your email app should open with the message ready. Press send there. If nothing opens, email ' + form.dataset.mailto + ' or call +94 11 288 8821.');
-        return;
-      }
-      if (window.turnstile && !d.get('cf-turnstile-response')) { show('Please complete the security check above the button, then send again.'); return; }
       submit.disabled = true;
       show('Sending…');
-      fetch(form.action, { method: 'POST', body: d, headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || 'failed'); }); })
-        .then(function () { form.reset(); show('Thank you. Your inquiry has been sent and our engineers will be in touch.'); if (window.turnstile) window.turnstile.reset(); })
-        .catch(function (err) {
-          show((err && err.message && err.message !== 'failed' ? err.message + ' ' : '') + 'If it keeps failing, email info@efpl.org or call +94 11 288 8821.');
-          if (window.turnstile) window.turnstile.reset();
-        })
-        .then(function () { submit.disabled = false; });
+      prepare().then(function (ready) {
+        if (!ready) return byEmail(d);
+        return window.grecaptcha.execute(key, { action: 'inquiry' }).then(function (token) {
+          d.set('g-recaptcha-response', token);
+          return fetch(form.action, { method: 'POST', body: d, headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+        }).then(function (r) {
+          return r.json().then(function (j) {
+            if (r.ok && j.ok) { form.reset(); show('Thank you. Your inquiry has been sent and our engineers will be in touch.'); }
+            else if (r.status === 422) show(j.error);      // something to correct in the form
+            else byEmail(d);
+          });
+        });
+      }).catch(function () { byEmail(d); }).then(function () { submit.disabled = false; });
     });
   });
 

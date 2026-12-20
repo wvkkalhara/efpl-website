@@ -26,12 +26,9 @@ LEGACY = "https://efpl.org/"
 PHONE, TEL = "+94 11 288 8821", "+94112888821"
 PHONE_CA, TEL_CA = "+1 226 246 1363", "+12262461363"
 EMAIL = "info@efpl.org"
-# Cloudflare Turnstile site key. This default is Cloudflare's public TEST key
-# (always passes). Replace it with your real site key before launch.
-TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "1x00000000000000000000AA")
-# Until the real key is here the server cannot accept messages, so the form
-# opens the visitor's email app with everything filled in instead.
-FORM_LIVE = not TURNSTILE_SITE_KEY.startswith(("1x", "2x", "3x"))
+# Google reCAPTCHA v3 site key (public by design). The matching secret key lives
+# only in Cloudflare, as the Worker secret RECAPTCHA_SECRET_KEY. Never put it here.
+RECAPTCHA_SITE_KEY = "6LdocEwuAAAAAPJwIcLh1shdT0x_ZKKSx65iPsfB"
 TODAY = date.today().isoformat()
 
 # ---------------------------------------------------------------- assets
@@ -1242,7 +1239,6 @@ interests = [d["name"] for d in DIV] + ["Wood Grab EWG 1", "Wood Chopper DM500",
 cp = head("/contact/", "Contact EnerFab | Biomass Gasifier Quotes Sri Lanka",
     f"Request a quote for a biomass gasifier, fuelwood supply, mini-hydro, steel fabrication, cranes or an energy audit. Call {PHONE} or email {EMAIL}. Kotte, Sri Lanka.",
     extra=crumbs_ld([("Home", "/"), ("Contact", "/contact/")]) + ld({"@context": "https://schema.org", "@type": "ContactPage", "url": SITE + "/contact/", "about": {"@id": ORG_ID}})
-    + ('\n<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' if FORM_LIVE else "")
 ) + header("contact") + page_hero("gliricidia-leaves.jpg", [("Contact", None)], "Let’s talk about your energy",
     "Fill out the form and we will be in touch to discuss your requirements.") + f"""
 <section class="sec">
@@ -1260,7 +1256,7 @@ cp = head("/contact/", "Contact EnerFab | Biomass Gasifier Quotes Sri Lanka",
           src="https://maps.google.com/maps?q=115%2F3%20Rampart%20Road%2C%20Sri%20Jayawardenepura%20Kotte%2C%20Sri%20Lanka&amp;z=15&amp;output=embed"></iframe>
       </div>
     </div>
-    <form class="form js-inquiry" id="inquiry" action="/api/inquiry" method="post" novalidate{"" if FORM_LIVE else f' data-mailto="{EMAIL}"'}>
+    <form class="form js-inquiry" id="inquiry" action="/api/inquiry" method="post" novalidate data-mailto="{EMAIL}" data-sitekey="{RECAPTCHA_SITE_KEY}">
       <h2>Make an inquiry today</h2>
       <p class="muted">Tell us what your plant runs on now and what you need. Fields marked * are required.</p>
       <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="f-web">Leave empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
@@ -1276,9 +1272,9 @@ cp = head("/contact/", "Contact EnerFab | Biomass Gasifier Quotes Sri Lanka",
         <select id="f-interest" name="interest"><option value="">Choose a solution</option>{"".join(f"<option>{html.escape(i)}</option>" for i in interests)}</select>
       </div>
       <div class="field"><label for="f-msg">Message *</label><textarea id="f-msg" name="message" required minlength="10" maxlength="3000" placeholder="For example: what fuel your boiler, dryer or generator uses now, and roughly how much."></textarea></div>
-      {f'<div class="cf-turnstile" data-sitekey="{TURNSTILE_SITE_KEY}" data-action="inquiry" data-theme="light" style="margin-bottom:18px"></div>' if FORM_LIVE else ""}
       <button class="btn btn--primary" type="submit">Send inquiry</button>
-      <p class="form__note">Or email <a href="mailto:{EMAIL}">{EMAIL}</a>. Your details are used only to answer your inquiry.</p>
+      <p class="form__note">Or email <a href="mailto:{EMAIL}">{EMAIL}</a>. Your details are used only to answer your inquiry. This form is protected by reCAPTCHA, and the Google <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Privacy Policy</a> and <a href="https://policies.google.com/terms" target="_blank" rel="noopener">Terms of Service</a> apply.</p>
+      <noscript><p class="form__note">This form needs JavaScript. Please email or call us instead.</p></noscript>
       <div class="form__status" role="status" aria-live="polite"></div>
     </form>
   </div>
@@ -1392,13 +1388,13 @@ write("site.webmanifest", json.dumps({"name": "EnerFab Green Engineering", "shor
 
 CSP = "; ".join([
     "default-src 'self'",
-    f"script-src 'self' {sha(MOTION_JS)} {sha(IMPORTMAP)} {sha(SPECULATION)} https://challenges.cloudflare.com https://static.cloudflareinsights.com",
+    f"script-src 'self' {sha(MOTION_JS)} {sha(IMPORTMAP)} {sha(SPECULATION)} https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/ https://static.cloudflareinsights.com",
     "style-src 'self'",
     "style-src-attr 'unsafe-inline'",
     "font-src 'self'",
     "img-src 'self' data: blob: https://i.ytimg.com",
-    "frame-src https://www.youtube-nocookie.com https://www.google.com https://maps.google.com https://challenges.cloudflare.com",
-    "connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com",
+    "frame-src https://www.youtube-nocookie.com https://www.google.com https://maps.google.com https://recaptcha.google.com/recaptcha/",
+    "connect-src 'self' https://www.google.com/recaptcha/ https://cloudflareinsights.com",
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",

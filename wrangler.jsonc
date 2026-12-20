@@ -13,7 +13,7 @@
     "run_worker_first": ["/api/*"]
   },
   "observability": { "enabled": true },
-  // Non-secret settings for the inquiry form. Secrets (TURNSTILE_SECRET_KEY,
+  // Non-secret settings for the inquiry form. Secrets (RECAPTCHA_SECRET_KEY,
   // RESEND_API_KEY) are added in the dashboard under Settings > Variables and secrets.
   "vars": {
     "MAIL_TO": "info@efpl.org",

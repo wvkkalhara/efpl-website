@@ -137,7 +137,7 @@ Also add a visible link on efpl.org's home page: "Visit our new website: enerfab
   Cache-Control: no-store
 ```
 
-The CSP allows scripts only from enerfab.lk itself, Cloudflare Turnstile and Cloudflare Web Analytics. The two small inline scripts (the motion switch and the 3D import map) are allowed by SHA-256 hash, which `tools/build.py` recomputes on every build. YouTube is allowed only as the privacy-friendly `youtube-nocookie.com` player, which loads after a visitor taps play. Google Maps and Google Fonts are allowed. All animation and 3D libraries are self-hosted in `/js/vendor/`, so no third-party script CDN is needed.
+The CSP allows scripts only from enerfab.lk itself, Google reCAPTCHA and Cloudflare Web Analytics. The two small inline scripts (the motion switch and the 3D import map) are allowed by SHA-256 hash, which `tools/build.py` recomputes on every build. YouTube is allowed only as the privacy-friendly `youtube-nocookie.com` player, which loads after a visitor taps play. Google Maps and Google Fonts are allowed. All animation and 3D libraries are self-hosted in `/js/vendor/`, so no third-party script CDN is needed.
 
 Test after launch: securityheaders.com and the Mozilla Observatory (developer.mozilla.org/en-US/observatory). Both should report A or A+.
 
@@ -145,22 +145,22 @@ Test after launch: securityheaders.com and the Mozilla Observatory (developer.mo
 
 ## 3. Inquiry form security (built)
 
-Flow: browser → Cloudflare WAF and rate limit → `POST /api/inquiry` (`src/worker.js` → `src/inquiry.js`) → Turnstile check → email to info@efpl.org.
+Flow: browser → Cloudflare WAF and rate limit → `POST /api/inquiry` (`src/worker.js` → `src/inquiry.js`) → reCAPTCHA check → email to info@efpl.org.
 
 | Protection | How |
 |---|---|
-| Spam bots | Cloudflare Turnstile widget (`data-action="inquiry"`), verified on the server with the hostname and action checked; honeypot field `website` |
-| CSRF | The site has no cookies or sessions, so a forged cross-site post has no credentials to abuse. The function also rejects any `Origin` other than enerfab.lk and any `Sec-Fetch-Site` other than `same-origin`, and every submission needs a fresh, single-use Turnstile token |
+| Spam bots | Google reCAPTCHA v3, verified on the server with the score, hostname and action checked; honeypot field `website` |
+| CSRF | The site has no cookies or sessions, so a forged cross-site post has no credentials to abuse. The function also rejects any `Origin` other than enerfab.lk and any `Sec-Fetch-Site` other than `same-origin`, and every submission needs a fresh, single-use reCAPTCHA token |
 | Flooding | WAF rate-limiting rule (section 2), 16 KB body limit |
 | Bad input | Server-side validation of every field (length, characters, valid email, interest from a fixed list, at most 2 links), control characters stripped |
 | Email injection / XSS in email | Newlines stripped from the subject; HTML email body escaped |
 | Info leaks | Generic error messages; honeypot hits get a fake success |
 
 **You do this before launch:**
-1. Cloudflare → Turnstile → Add site → domain `enerfab.lk`, mode *Managed*. Copy the **site key** into `TURNSTILE_SITE_KEY` at the top of `tools/build.py` and rebuild. The default in the file is Cloudflare's public test key, which always passes and gives no protection.
+1. Google reCAPTCHA v3: the site key is `RECAPTCHA_SITE_KEY` in `tools/build.py`.
 2. Create a free account at resend.com, add the domain `enerfab.lk`, and add the SPF and DKIM DNS records it shows you in Cloudflare DNS.
 3. Worker → Settings → Variables and secrets. `MAIL_FROM` and `MAIL_TO` are already set in `wrangler.jsonc`, so only add the two secrets:
-   - `TURNSTILE_SECRET_KEY` (secret): from Turnstile
+   - `RECAPTCHA_SECRET_KEY` (secret): from Google reCAPTCHA
    - `RESEND_API_KEY` (secret): from Resend
    - `MAIL_FROM`: `EnerFab Website <website@enerfab.lk>`
    - `MAIL_TO`: `info@efpl.org`

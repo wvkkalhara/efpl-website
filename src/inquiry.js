@@ -3,20 +3,20 @@
  *
  * Defences, in order:
  *  1. Method + origin checks (only https://enerfab.lk / www, or *.pages.dev
- *     previews when ALLOW_PREVIEW_ORIGINS="true"). Together with Turnstile
+ *     previews when ALLOW_PREVIEW_ORIGINS="true"). Together with reCAPTCHA
  *     this is the CSRF protection: the site has no cookies or sessions, so a
  *     forged cross-site post has no credentials to ride on and fails both
- *     the Origin check and the single-use Turnstile token.
+ *     the Origin check and the single-use reCAPTCHA token.
  *  2. Body size and content-type limits.
  *  3. Honeypot field ("website") — bots that fill it get a fake success.
  *  4. Strict validation and sanitising of every field (length, charset,
  *     allow-listed "interest", link-spam limit, header-injection safe).
- *  5. Cloudflare Turnstile server-side verification (hostname + action bound).
+ *  5. Google reCAPTCHA v3 server-side verification (score, hostname, action).
  *  6. Rate limiting is done at the edge with a Cloudflare WAF rate-limiting
  *     rule on /api/inquiry (see SEO-SECURITY-BLUEPRINT.md).
  *
  * Environment variables (Worker > Settings > Variables and secrets):
- *  TURNSTILE_SECRET_KEY  (secret)  Turnstile secret key
+ *  RECAPTCHA_SECRET_KEY  (secret)  Google reCAPTCHA secret key
  *  RESEND_API_KEY        (secret)  API key for https://resend.com (email delivery)
  *  MAIL_TO               e.g. info@efpl.org
  *  MAIL_FROM             e.g. "EnerFab Website <website@enerfab.lk>" (domain verified in Resend)
@@ -29,7 +29,7 @@ const INTERESTS = [
   '', 'Biomass gasifiers', 'Fuelwood and biomass supply', 'Steel fabrication', 'Mini-hydro power plants',
   'Material handling', 'ESCO and energy audits', 'Wood Grab EWG 1', 'Wood Chopper DM500', 'Something else'
 ];
-const MAX_BODY = 16 * 1024;
+const MAX_BODY = 32 * 1024;
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -63,24 +63,26 @@ function originAllowed(origin, env) {
   return false;
 }
 
-async function verifyTurnstile(token, ip, env) {
-  if (!env.TURNSTILE_SECRET_KEY) return { ok: false, reason: 'not-configured' };
-  const body = new FormData();
-  body.append('secret', env.TURNSTILE_SECRET_KEY);
-  body.append('response', token);
-  if (ip) body.append('remoteip', ip);
-  body.append('idempotency_key', crypto.randomUUID());
-  const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body });
-  const out = await r.json().catch(() => ({}));
-  if (!out.success) return { ok: false, reason: (out['error-codes'] || []).join(',') || 'failed' };
-  if (out.action && out.action !== 'inquiry') return { ok: false, reason: 'bad-action' };
+// Google reCAPTCHA v3: invisible, returns a score from 0 (bot) to 1 (person).
+const MIN_SCORE = 0.4;
+async function verifyCaptcha(token, ip, env) {
+  const body = new URLSearchParams({ secret: env.RECAPTCHA_SECRET_KEY, response: token });
+  if (ip) body.set('remoteip', ip);
+  let out = {};
+  try {
+    const r = await fetch('https://www.google.com/recaptcha/api/siteverify', { method: 'POST', body });
+    out = await r.json();
+  } catch { return false; }
   const hostOk = ALLOWED_HOSTNAMES.includes(out.hostname) || (env.ALLOW_PREVIEW_ORIGINS === 'true' && /\.(workers|pages)\.dev$/.test(String(out.hostname)));
-  if (!hostOk) return { ok: false, reason: 'bad-hostname' };
-  return { ok: true };
+  return out.success === true && out.action === 'inquiry' && typeof out.score === 'number' && out.score >= MIN_SCORE && hostOk;
 }
 
+const isReady = (env) => Boolean(env.RECAPTCHA_SECRET_KEY && env.RESEND_API_KEY && env.MAIL_FROM);
+
 export async function handleInquiry(request, env) {
-  if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST', 'Cache-Control': 'no-store' } });
+  // The page asks this first; until the secrets exist it opens the visitor's email app instead.
+  if (request.method === 'GET') return json({ ready: isReady(env) });
+  if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, POST', 'Cache-Control': 'no-store' } });
   // 1. Origin / fetch-metadata checks
   const origin = request.headers.get('Origin');
   const site = request.headers.get('Sec-Fetch-Site');
@@ -117,14 +119,13 @@ export async function handleInquiry(request, env) {
   if ((data.message.match(/https?:\/\//gi) || []).length > 2) errors.push('links');
   if (errors.length) return reply(request, false, 'Please check these fields: ' + errors.join(', ') + '.', 422);
 
-  // 5. Turnstile
-  const token = clean(form.get('cf-turnstile-response'));
-  if (!token || token.length > 2048) return reply(request, false, 'Please complete the security check.', 400);
-  const ts = await verifyTurnstile(token, request.headers.get('CF-Connecting-IP'), env);
-  if (!ts.ok) return reply(request, false, ts.reason === 'not-configured' ? 'The form is not set up yet.' : 'The security check failed. Please try again.', ts.reason === 'not-configured' ? 503 : 403);
+  // 5. reCAPTCHA
+  if (!isReady(env)) return reply(request, false, 'The form is not set up yet.', 503);
+  const token = clean(form.get('g-recaptcha-response'));
+  if (!token || token.length > 8192) return reply(request, false, 'The security check is missing.', 400);
+  if (!(await verifyCaptcha(token, request.headers.get('CF-Connecting-IP'), env))) return reply(request, false, 'The security check failed.', 403);
 
   // 6. Deliver
-  if (!env.RESEND_API_KEY || !env.MAIL_FROM) return reply(request, false, 'The form is not set up yet.', 503);
   const subjectName = data.name.replace(/[\r\n]/g, ' ').slice(0, 80);
   const rows = [['Name', data.name], ['Company', data.company || '-'], ['Email', data.email], ['Phone', data.phone || '-'], ['Interested in', data.interest || '-']];
   const text = rows.map(([k, v]) => `${k}: ${v}`).join('\n') + '\n\n' + data.message;
