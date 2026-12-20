@@ -27,15 +27,15 @@ def global_headers():
                     out.append((k, v.strip().replace(" upgrade-insecure-requests", "").rstrip(";")))
     return out
 
-HEADERS = global_headers()
-
 class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
 
     def end_headers(self):
-        for k, v in HEADERS:
-            self.send_header(k, v)
+        for k, v in global_headers():   # read every time, so a rebuild needs no restart
+            if k.lower() != "cache-control":
+                self.send_header(k, v)
+        self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
     def send_error(self, code, message=None, explain=None):

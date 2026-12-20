@@ -48,3 +48,21 @@ python tools/serve.py
 Open http://localhost:8080. Don't hand-edit the generated `index.html` files: the next build overwrites them. New photos go in `public/assets/img/` as `.jpg`; the build makes WebP copies automatically (needs `pip install pillow`).
 
 To test with Cloudflare's real runtime instead, run `npx wrangler dev`. The form only sends emails on Cloudflare. Set it up as described in section 3 of the blueprint.
+
+## Projects, letters and the plant chart
+
+`tools/projects.py` holds every project page, the client letters (`LETTERS`), the
+Sustainable Energy Authority letter (`AUTHORITY`) and the rows of the CO₂ chart
+(`LEDGER`). Edit it, then run `python tools/build.py`.
+
+The letter images in `public/assets/img/letter-*.jpg` have signatures and private
+contact details blurred. Keep the originals in `new projects/`: that folder is in
+`.gitignore` and must never be published.
+
+## Design
+
+- Daylight colours; violet is used only for gas and flame, orange only for actions.
+- `public/js/plant3d.js` draws the 3D plant. `plant-still*.webp` is a still of the
+  same scene that shows until the 3D starts.
+- Phones (760px and under) get their own layout: a bottom tab bar, a slide-up menu
+  and rows you swipe sideways.

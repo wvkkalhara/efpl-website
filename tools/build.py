@@ -14,7 +14,7 @@ and to make WebP copies of new photos.
 import base64, hashlib, html, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from articles import ARTICLES
-from projects import PROJECTS
+from projects import PROJECTS, LEDGER, LETTERS, AUTHORITY
 from datetime import date
 from PIL import Image
 
@@ -103,7 +103,7 @@ def nice_date(iso):
 def article_cards(arts):
     """Grid of article cards linking into the knowledge hub."""
     return '<div class="grid-3">' + "".join(
-        f'''<a class="acard" href="/insights/{a["slug"]}/" data-reveal><figure class="media media--wide">{pic(a["img"], "", sizes="(max-width: 760px) 100vw, 33vw")}</figure><span class="acard__meta">{reading_time(a)} min read</span><h3>{a["title"]}</h3><p>{a["desc"]}</p><span class="link">Read the guide {ARROW}</span></a>''' for a in arts) + "</div>"
+        f'''<a class="acard" href="/insights/{a["slug"]}/"><figure class="media media--wide">{pic(a["img"], "", sizes="(max-width: 760px) 100vw, 33vw")}</figure><span class="acard__meta">{reading_time(a)} min read</span><h3>{a["title"]}</h3><p>{a["desc"]}</p><span class="link">Read the guide</span></a>''' for a in arts) + "</div>"
 
 # ---------------------------------------------------------------- structured data
 ORG_ID = SITE + "/#org"
@@ -185,7 +185,7 @@ def head(path, title, desc, extra="", three=False, image="og-image.jpg", noindex
 <meta name="twitter:title" content="{t}">
 <meta name="twitter:description" content="{d}">
 <meta name="twitter:image" content="{SITE}/assets/img/{image}">
-<meta name="theme-color" content="#0c1510">
+<meta name="theme-color" content="#f1f5f2">
 <meta name="format-detection" content="telephone=no">
 <meta name="geo.region" content="LK-11">
 <meta name="geo.placename" content="Sri Jayawardenepura Kotte">
@@ -194,7 +194,7 @@ def head(path, title, desc, extra="", three=False, image="og-image.jpg", noindex
 <link rel="manifest" href="/site.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
 <link rel="stylesheet" href="/css/style.css?v={V['css/style.css']}">{pre}
 <script>{MOTION_JS}</script>{three_tags}
 <script src="/js/vendor/gsap.min.js" defer></script>
@@ -209,15 +209,66 @@ def head(path, title, desc, extra="", three=False, image="og-image.jpg", noindex
 <a class="skip" href="#main">Skip to content</a>
 """
 
+def icon(d): return f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg>'
+
+def tabbar(active):
+    """Phone-only bottom bar: the places people go, in reach of a thumb."""
+    tabs = [("/", "Home", active == "home", '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'),
+            ("/solutions/", "Solutions", active in DIVS or active == "solutions", '<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.500 1 2 1.600 2.200C10.500 8 11 5 12 3z"/>'),
+            ("/projects/", "Projects", active == "projects", '<path d="M3 20h18M5 20V9l5 3V9l5 3V4h4v16"/>')]
+    links = "".join(f'<a href="{u}"{" aria-current=" + chr(34) + "page" + chr(34) if on else ""}>{icon(d)}<span>{n}</span></a>' for u, n, on, d in tabs)
+    return f"""<div class="tabbar">{links}<a href="tel:{TEL}">{icon('<path d="M6 3h3l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>')}<span>Call</span></a><button type="button" data-menu aria-controls="nav" aria-expanded="false">{icon('<path d="M4 7h16M4 12h16M4 17h10"/>')}<span>Menu</span></button></div>"""
+
+def ledger():
+    """Seven plants as bars on one time axis, 2005 to April 2023. Data: SLSEA letter."""
+    a, b = 2005, 2023.33
+    rows = ""
+    for name, place, start, fuel, co2, slug in LEDGER:
+        n = f'<a href="/projects/{slug}/">{name}</a>' if slug else name
+        rows += f"""      <li{' class="is-short"' if start > 2015 else ""} style="--x:{(start - a) / (b - a) * 100:.1f}%">
+        <div class="ledger__name"><b>{n}</b><span>{place}</span></div>
+        <div class="ledger__axis"><i></i><span>Since {start}, was {fuel if fuel == "LP gas" else fuel.lower()}</span></div>
+        <div class="ledger__co2"><b>{co2:,}</b><span> t CO₂</span></div>
+      </li>
+"""
+    ticks = "".join(f'<span style="left:{(y - a) / (b - a) * 100:.1f}%">{y}</span>' for y in (2005, 2010, 2015, 2020))
+    return f"""<div class="ledger">
+      <div class="ledger__years" aria-hidden="true"><div>{ticks}<span class="is-end">Apr 2023</span></div></div>
+      <ol>
+{rows}      </ol>
+    </div>"""
+
+def letter_dialog(l, i):
+    return f'<dialog class="lightbox lightbox--letter" id="{i}"><button class="lightbox__close" type="button" aria-label="Close">×</button>{pic(l["img"], "Signed letter from " + l["org"], sizes="(max-width: 760px) 100vw, 800px")}<p>{l["org"]}, 2023. Signature and private contact details blurred.</p></dialog>'
+
+def letters():
+    """The signed client letters, shown as the documents they are."""
+    cards = "".join(f"""<figure class="letter">
+        <button type="button" class="letter__paper" data-open="letter-{i}" aria-label="Read the letter from {html.escape(l["org"], quote=True)}">{pic(l["img"], "", sizes="(max-width: 760px) 80vw, 400px")}<span>Read the letter</span></button>
+        <blockquote>“{l["quote"]}”</blockquote>
+        <figcaption><b>{l["who"]}</b>{l["role"]}, <a href="/projects/{l["slug"]}/">{l["org"]}</a></figcaption>
+      </figure>""" for i, l in enumerate(LETTERS))
+    return f'<div class="letters" id="letters">{cards}</div>' + "".join(letter_dialog(l, f"letter-{i}") for i, l in enumerate(LETTERS))
+
+def authority():
+    l = AUTHORITY
+    return f"""<figure class="authority">
+      <button type="button" class="letter__paper" data-open="letter-slsea" aria-label="Read the Sustainable Energy Authority letter">{pic(l["img"], "", sizes="(max-width: 760px) 100vw, 420px")}<span>Read the letter</span></button>
+      <div><blockquote>“{l["quote"]}”</blockquote>
+      <figcaption><b>{l["who"]}</b>{l["role"]}, {l["org"]}</figcaption></div>
+    </figure>{letter_dialog(l, "letter-slsea")}"""
+
 def header(active=""):
     def cur(p): return ' aria-current="page"' if p == active else ""
     menu = '<li><a href="/solutions/">All solutions</a></li>' + "".join(
         f'<li><a href="/solutions/{d["slug"]}/"{cur(d["slug"])}>{d["name"]} <small>{d["short"]}</small></a></li>' for d in DIV)
     return f"""<header class="site-header">
   <div class="wrap">
-    <a class="brand" href="/" aria-label="EnerFab, home"><img src="/assets/img/enerfab-logo-light.png" alt="EnerFab Green Engineering" width="511" height="155"></a>
+    <a class="brand" href="/" aria-label="EnerFab, home"><img class="brand__ink" src="/assets/img/enerfab-logo-ink.png" alt="EnerFab Green Engineering" width="511" height="155"><img class="brand__light" src="/assets/img/enerfab-logo-light.png" alt="" width="511" height="155"></a>
+    <a class="btn btn--primary header__quote" href="/contact/#inquiry">Get a quote</a>
     <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><span></span><span></span></button>
     <nav class="nav" id="nav" aria-label="Main">
+      <span class="nav__grip" aria-hidden="true"></span>
       <a href="/"{cur('home')}>Home</a>
       <a href="/about/"{cur('about')}>About</a>
       <div class="nav__drop">
@@ -226,13 +277,16 @@ def header(active=""):
       </div>
       <a href="/projects/"{cur('projects')}>Projects</a>
       <a href="/insights/"{cur('insights')}>Insights</a>
-      <a href="/faq/"{cur('faq')}>FAQ</a>
+      <a href="/recognition/"{cur('recognition')}>Testimonials</a>
+      <a class="nav__more" href="/faq/"{cur('faq')}>FAQ</a>
       <a href="/contact/"{cur('contact')}>Contact</a>
       <a class="nav__phone" href="tel:{TEL}">Call {PHONE}</a>
       <a class="btn" href="/contact/#inquiry">Get a quote</a>
     </nav>
   </div>
 </header>
+<div class="scrim" data-scrim></div>
+{tabbar(active)}
 <main id="main">
 """
 
@@ -250,7 +304,7 @@ def footer(three=False):
     <div class="footer-grid">
       <div>
         <a class="footer-brand" href="/"><img src="/assets/img/enerfab-logo-light.png" alt="EnerFab Green Engineering" width="511" height="155" loading="lazy"></a>
-        <p class="muted" style="max-width:36ch">Biomass gasifiers, sustainable fuelwood and engineering services for industry in Sri Lanka since 2005.</p>
+        <p style="max-width:36ch">Biomass gasifiers, sustainable fuelwood and engineering services for industry in Sri Lanka since 2005.</p>
         {SOCIAL}
       </div>
       <div>
@@ -265,7 +319,7 @@ def footer(three=False):
           <li><a href="/insights/">Energy insights</a></li>
           <li><a href="/faq/">Technical FAQ</a></li>
           <li><a href="/videos/">Videos</a></li>
-          <li><a href="/recognition/">Recognition and press</a></li>
+          <li><a href="/recognition/">Testimonials and press</a></li>
           <li><a href="/contact/">Contact</a></li>
         </ul>
       </div>
@@ -282,7 +336,6 @@ def footer(three=False):
         </address>
       </div>
     </div>
-    <p class="footer-word" aria-hidden="true">EnerFab</p>
     <div class="footer-bottom">
       <span>© 2005–<span data-year>{date.today().year}</span> EnerFab (Pvt) Ltd</span>
       <span>Re-greening Sri Lanka</span>
@@ -297,13 +350,14 @@ def footer(three=False):
 def page_hero(img, crumbs, h1, p):
     cr = '<li><a href="/">Home</a></li>' + "".join(
         (f'<li><a href="{u}">{n}</a></li>' if u else f'<li aria-current="page">{n}</li>') for n, u in crumbs)
-    return f"""<section class="page-hero">
-  <div class="page-hero__bg">{pic(img, "", lazy=False, sizes="100vw", priority=True)}</div>
-  <div class="wrap">
+    paper = " page-hero--paper" if img.startswith("letter-") else ""
+    return f"""<section class="page-hero{paper}">
+  <div class="page-hero__text">
     <nav class="crumbs" aria-label="Breadcrumb"><ol>{cr}</ol></nav>
-    <h1 data-split="load">{h1}</h1>
-    <p data-reveal>{p}</p>
+    <h1>{h1}</h1>
+    <p>{p}</p>
   </div>
+  <div class="page-hero__pic">{pic(img, "", lazy=False, sizes="(max-width: 760px) 100vw, 50vw", priority=True)}</div>
 </section>
 """
 
@@ -318,11 +372,11 @@ def video(yt, title, label=None):
 def cta(h="Make an inquiry today.", p="Tell us what your boiler, dryer, kiln or generator runs on now. EnerFab’s engineers will be in touch to discuss your requirements."):
     return f"""<section class="sec--tight">
   <div class="wrap">
-    <div class="cta" data-reveal>
+    <div class="cta">
       <h2>{h}</h2>
       <p>{p}</p>
       <div class="cta__row">
-        <a class="btn btn--dark" href="/contact/#inquiry" data-magnetic>Get a quote {ARROW}</a>
+        <a class="btn btn--dark" href="/contact/#inquiry" data-magnetic>Get a quote</a>
         <a class="tel" href="tel:{TEL}">or call {PHONE}</a>
       </div>
     </div>
@@ -348,40 +402,31 @@ def page(path, rel, content, priority):
 
 def related(slugs):
     return '<div class="grid-3">' + "".join(
-        f'<a class="panel" style="text-decoration:none;color:inherit" href="/solutions/{s}/" data-reveal><h3>{DIVS[s]["name"]}</h3><p class="muted" style="margin-bottom:18px">{DIVS[s]["card"]}</p><span class="link">Explore {ARROW}</span></a>' for s in slugs) + "</div>"
+        f'<a class="panel" style="text-decoration:none;color:inherit" href="/solutions/{s}/"><h3>{DIVS[s]["name"]}</h3><p class="muted" style="margin-bottom:18px">{DIVS[s]["card"]}</p><span class="link">Explore</span></a>' for s in slugs) + "</div>"
 
 # ================================================================ HOME
 tour_steps = [
-    ("intro", None),
-    ("Fuelwood", ("Fuel from sustainable energy plantations", "Gliricidia, Ipil Ipil, cinnamon, timber off-cuts and coconut shells, collected through a network of 3,000 farmers and grown on our own 40,000-plant plantation at Nawagaththegama.")),
-    ("Hopper", ("Chopped to size, fed from above", "Fuelwood sticks are cut into small pieces for the gasifier. Our DM500 wood chopper handles 500 kg an hour, and our EWG 1 wood grab lifts a cubic metre of chips at a time.")),
-    ("Reactor", ("Solid wood becomes a clean-burning gas", "Gasification converts solid fuel into a combustible gas called producer gas. EnerFab designs and fabricates its gasifiers in Sri Lanka.")),
-    ("Heat", ("Heat for boilers, kilns and dryers", "Producer gas is piped just like LPG to a burner. With a dual-fuel burner you keep your boiler, and your old fuel stays on as backup. One rubber dryer has run this way since 2006, replacing 50 litres of diesel an hour.")),
-    ("Power", ("Electricity from waste wood", "Producer gas runs an internal combustion engine and generator. At a wood processing plant, an EnerFab gasifier generator makes 200 kW from the factory’s own waste wood.")),
-    ("Since 2005", ("Running for more than a decade", "Kandalama Hotel, Tea Factory Hotel, CW Mackie and other establishments have operated EnerFab gasifiers for over ten years, with EnerFab after-sales service throughout.")),
+    ("Fuelwood", "The fuel grows here", "Gliricidia, Ipil Ipil, cinnamon, timber off-cuts and coconut shells, from a network of 3,000 farmers and our own 40,000-plant plantation at Nawagaththegama."),
+    ("Hopper", "Chopped, then fed from above", "Sticks are cut into small pieces. Our DM500 wood chopper handles 500 kg an hour, and our EWG 1 wood grab lifts a cubic metre of chips at a time."),
+    ("Reactor", "Solid wood turns into gas", "The reactor converts wood into a combustible gas called producer gas. EnerFab designs and fabricates its gasifiers in Sri Lanka."),
+    ("Flame", "It burns violet", "Piped like LPG to a burner, the gas heats boilers, kilns and dryers. With a dual-fuel burner you keep your boiler, and your old fuel stays on as backup."),
+    ("Power", "Or it makes electricity", "The same gas can run an engine and generator. At a wood processing plant, ours makes 200 kW from the factory’s own waste wood."),
+    ("Whole plant", "Then it keeps going", "The first plant on the chart below started in 2006. In 2023 the Sustainable Energy Authority found it still running."),
 ]
-steps_html = ""
-for i, (no, body) in enumerate(tour_steps):
-    if i == 0:
-        steps_html += f"""    <div class="step step--intro"><div class="wrap"><div class="step__card">
-      <span class="label" data-reveal>Biomass renewable energy company · Sri Lanka</span>
-      <h1 data-split="load">Biomass gasifiers and green energy for Sri Lankan industry</h1>
-      <p class="lede" data-reveal>EnerFab replaces diesel, furnace oil and LPG with locally grown biomass, and supplies the fuelwood to keep it running. Engineering in Sri Lanka since 2005.</p>
-      <div class="btn-row" data-reveal>
-        <a class="btn btn--primary" href="/contact/#inquiry" data-magnetic>Get a quote {ARROW}</a>
-        <a class="btn btn--ghost" href="/solutions/biomass-gasifiers/">How gasifiers work</a>
+steps_html = f"""    <div class="step step--intro"><div class="step__card">
+      <h1>Biomass gasifiers that take factories off diesel</h1>
+      <p class="lede">EnerFab builds plants that turn Sri Lankan wood into gas for your boiler, dryer or generator. We grow and supply the wood too.</p>
+      <div class="btn-row">
+        <a class="btn btn--primary" href="/contact/#inquiry" data-magnetic>Get a quote</a>
+        <a class="btn btn--ghost" href="/projects/">See the plants</a>
       </div>
-      <p class="scroll-cue" aria-hidden="true"><span></span>Scroll to walk through a gasifier plant</p>
-    </div></div></div>
+    </div></div>
 """
-    else:
-        h, p = body
-        link = '<p><a class="link" href="/projects/">See the projects ' + ARROW + '</a></p>' if i == len(tour_steps) - 1 else ""
-        steps_html += f"""    <div class="step"><div class="wrap"><div class="step__card">
-      <span class="step__no">0{i} · {no}</span>
+for name, h, t in tour_steps:
+    steps_html += f"""    <div class="step"><div class="step__card">
       <h2>{h}</h2>
-      <p>{p}</p>{link}
-    </div></div></div>
+      <p>{t}</p>
+    </div></div>
 """
 
 home_desc = "EnerFab builds biomass gasifiers in Sri Lanka that replace diesel, furnace oil and LPG in boilers, dryers and generators, and supplies the fuelwood. Since 2005."
@@ -390,105 +435,82 @@ home = head("/", "Biomass Gasifiers Sri Lanka | Furnace Oil to Biomass | EnerFab
 ) + header("home") + f"""
 <section class="tour" aria-label="Inside an EnerFab gasifier plant">
   <div class="tour__stage" data-plant3d data-tour>
-    {pic("gasifier-plant-layout.jpg", "", cls="tour__fallback", lazy=False, sizes="100vw")}
+    <picture class="tour__poster"><source media="(max-width: 760px)" srcset="/assets/img/plant-still-phone.webp"><img src="/assets/img/plant-still.webp" alt="" width="1600" height="956" fetchpriority="high"></picture>
   </div>
-  <div class="tour__progress" aria-hidden="true">{"".join('<i></i>' for _ in tour_steps)}</div>
-  <div class="tour__steps">
+  <div class="tour__steps" tabindex="0" role="group" aria-label="Steps through the plant">
 {steps_html}  </div>
+  <div class="tour__dots" aria-hidden="true">{"".join(f'<i{" class=" + chr(34) + "is-on" + chr(34) if i == 0 else ""}></i>' for i in range(len(tour_steps) + 1))}<span>Swipe through the plant</span></div>
 </section>
 
-<div class="marquee" aria-hidden="true"><div class="marquee__track">{"".join(f"<span>{d['name']}</span>" for d in DIV) * 2}</div></div>
+<section class="sec proof">
+  <div class="wrap">
+    <div class="proof__head">
+      <h2 data-split>Seven plants, checked by the government’s energy authority</h2>
+      <p class="proof__sum"><b><span data-count="{sum(r[4] for r in LEDGER)}">{sum(r[4] for r in LEDGER):,}</span></b> tonnes of CO₂ saved, by the Sri Lanka Sustainable Energy Authority’s figures of April 2023.</p>
+    </div>
+    {ledger()}
+  </div>
+</section>
 
 <section class="sec">
   <div class="wrap">
-    <span class="label" data-reveal>Who we are</span>
-    <p class="statement">Founded in 2005, EnerFab brings biomass renewable energy to local industry through gasifiers and CHP systems, with the fuel grown on sustainable energy plantations.</p>
-    <div class="counters">
-      <div class="counter"><b data-count="2005" data-from="1990" data-plain="1">2005</b><span>EnerFab founded in Sri Lanka</span></div>
-      <div class="counter"><b><span data-count="3000">3,000</span></b><span>farmers in our biomass collection network</span></div>
-      <div class="counter"><b><span data-count="40000">40,000</span></b><span>plants on our Nawagaththegama plantation</span></div>
-      <div class="counter"><b><span data-count="200">200</span><small>kW</small></b><span>of electricity from one factory’s waste wood</span></div>
-    </div>
+    <div class="head"><h2 data-split>They signed their names to it</h2><p class="lede">Letters from the people who run these plants every day, written in 2023.</p></div>
+    {letters()}
   </div>
 </section>
 
-<section class="sec sec--line" style="padding-bottom:0">
+<section class="flameband">
+  <div class="flameband__pic">{pic("producer-gas-flame.jpg", "Violet producer gas flame from an EnerFab gasifier", sizes="(max-width: 760px) 100vw, 50vw")}</div>
+  <div class="flameband__text">
+    <h2 data-split>Keep your boiler. Change the fuel.</h2>
+    <p class="lede">This is a real EnerFab flame. A dual-fuel burner lets a diesel or furnace-oil boiler run on it, with your old fuel still connected as backup.</p>
+    <p>Compared with a new wood-fired boiler you get better efficiency, a quicker response when the load changes, and fewer particulates. It works for furnaces, kilns and dryers too.</p>
+    <a class="btn btn--light" href="/solutions/biomass-gasifiers/">How the conversion works</a>
+  </div>
+</section>
+
+<section class="sec">
   <div class="wrap">
-    <div class="head">
-      <h2 data-split>Six engineering divisions</h2>
-      <p class="lede" data-reveal>Gasification is our core. Around it, the same civil and mechanical engineers design, build and install the rest.</p>
-    </div>
-  </div>
-  <div class="hrail">
-    <div class="hrail__track">
-{"".join(f'''      <a class="scard" href="/solutions/{d["slug"]}/">{pic(d["img"], "", sizes="(max-width: 760px) 82vw, 460px")}<span class="scard__no">0{i+1}</span><div class="scard__body"><h3>{d["name"]}</h3><p>{d["card"]}</p><span class="scard__go">{ARROW}</span></div></a>
-''' for i, d in enumerate(DIV))}    </div>
-  </div>
-  <p class="hrail__hint">Swipe to see all six</p>
-  <div style="height:clamp(88px,13vw,180px)"></div>
-</section>
-
-<section class="sec sec--line">
-  <div class="wrap split split--wr">
-    <figure class="media media--tall" data-mask>{pic("producer-gas-flame.jpg", "Producer gas flame from an EnerFab gasifier", attrs=' data-parallax="6"')}<figcaption>EnerFab producer gas flame</figcaption></figure>
-    <div>
-      <span class="label" data-reveal>Furnace oil and diesel to biomass</span>
-      <h2 data-split>Keep your boiler. Change the fuel.</h2>
-      <p class="lede" data-reveal>A gasifier with a dual-fuel burner switches a diesel or furnace-oil boiler to producer gas. You keep operating the same boiler, and the fuel you used before stays available as a backup.</p>
-      <p data-reveal>Compared with a wood-fired boiler, this conversion gives better efficiency, a better response to changes in load, and lower particulate emissions. It works for furnaces, kilns and dryers too.</p>
-      <p data-reveal><a class="link" href="/solutions/biomass-gasifiers/">Biomass gasifiers and CHP {ARROW}</a></p>
-    </div>
+    <div class="head"><h2 data-split>What we build</h2><p class="lede">Gasification is our core. The same civil and mechanical engineers design, build and install the rest.</p></div>
+    <ul class="divx">
+{"".join(f'''      <li{' class="is-active"' if i == 0 else ''}><a href="/solutions/{d["slug"]}/"><span class="divx__pic">{pic(d["img"], "", sizes="(max-width: 760px) 78vw, 50vw")}</span><b>{d["name"]}</b><span class="divx__text">{d["card"]}</span></a></li>
+''' for i, d in enumerate(DIV))}    </ul>
   </div>
 </section>
 
-<section class="sec sec--line">
+<section class="sec field-band">
   <div class="wrap split">
     <div>
-      <span class="label" data-reveal>Nawagaththegama, Puttalam district</span>
-      <h2 data-split>From scrubland to an energy forest</h2>
-      <p data-reveal>Our model fuelwood plantation was planted in the Maha season of 2008: 40,000 plants at 2 by 1 metre spacing, on land that was scrubland. Today it is lush, mature growth that adds nitrogen to the soil, supplies fuel to industry and improves the microclimate.</p>
-      <p data-reveal><a class="link" href="/solutions/fuelwood-biomass-supply/">Fuelwood and biomass supply {ARROW}</a></p>
+      <h2 data-split>This was scrubland</h2>
+      <p class="lede">In the Maha season of 2008 we planted 40,000 trees at Nawagaththegama, in Puttalam district.</p>
+      <p>They add nitrogen to the soil, supply fuel to industry and grow back after every cut. Drag the line to see the change.</p>
+      <p><a class="link" href="/solutions/fuelwood-biomass-supply/">Fuelwood and biomass supply</a></p>
     </div>
-    <div class="ba" data-sweep data-reveal>
+    <div class="ba" data-sweep>
       {pic("plantation-scrubland.jpg", "The Nawagaththegama site as scrubland before planting")}
       {pic("plantation-mature.jpg", "The same land as a mature fuelwood plantation", cls="ba__after")}
       <span class="ba__line"></span>
-      <span class="ba__tag ba__tag--l">Before</span><span class="ba__tag ba__tag--r">Today</span>
+      <span class="ba__tag ba__tag--l">Before</span><span class="ba__tag ba__tag--r">Planted</span>
       <input type="range" min="0" max="100" value="50" aria-label="Compare the land before and after planting">
     </div>
   </div>
 </section>
 
-<section class="sec sec--line">
+<section class="sec">
   <div class="wrap">
-    <figure class="quote" style="max-width:1000px">
-      <blockquote data-split>“In Sri Lanka, two companies are involved in the design and manufacture of gasifiers. The leading company is EnerFab (Pvt) Ltd.”</blockquote>
-      <figcaption data-reveal>{pic("dr-sugathapala.jpg", "")}<div><b>Dr. A.G.T. Sugathapala</b><span>Head, Department of Mechanical Engineering, University of Moratuwa. Tech Monitor, 2007</span></div></figcaption>
-    </figure>
+    <div class="head"><h2 data-split>See them running</h2><a class="link" href="/videos/">All videos</a></div>
+    <div class="films">
+      {video("Az4ZQNXVZ7U", "Gasifier installed by EnerFab to replace 50 litres per hour of diesel in a rubber processing plant", "A rubber dryer that burned 50 litres of diesel an hour")}
+      {video("334j_wDnESI", "200 kW gasifier generator by EnerFab", "200 kW gasifier generator")}
+      {video("tKnqCnPaES8", "EnerFab WBG 10", "EnerFab WBG 10")}
+    </div>
   </div>
 </section>
 
 <section class="sec sec--line">
   <div class="wrap">
-    <div class="head">
-      <h2 data-split>Energy insights</h2>
-      <a class="link" href="/insights/" data-reveal>All guides {ARROW}</a>
-    </div>
+    <div class="head"><h2 data-split>Learn before you buy</h2><a class="link" href="/insights/">All guides</a></div>
     {article_cards(ARTICLES[:3])}
-  </div>
-</section>
-
-<section class="sec sec--line">
-  <div class="wrap">
-    <div class="head">
-      <h2 data-split>See the plants running</h2>
-      <a class="link" href="/videos/" data-reveal>All videos {ARROW}</a>
-    </div>
-    <div class="grid-3">
-      <div data-reveal>{video("Az4ZQNXVZ7U", "Gasifier installed by EnerFab to replace 50 litres per hour of diesel in a rubber processing plant", "Replacing 50 L/hr of diesel")}</div>
-      <div data-reveal>{video("334j_wDnESI", "200 kW gasifier generator by EnerFab", "200 kW gasifier generator")}</div>
-      <div data-reveal>{video("tKnqCnPaES8", "EnerFab WBG 10", "EnerFab WBG 10")}</div>
-    </div>
   </div>
 </section>
 {cta()}""" + footer(three=True)
@@ -498,19 +520,18 @@ page("/", "index.html", home, "1.0")
 hub = head("/solutions/", "Engineering Solutions Sri Lanka | Biomass, Hydro, Steel | EnerFab",
     "EnerFab’s six divisions: biomass gasifiers and CHP, fuelwood supply, steel fabrication, GUGLER mini-hydro, cranes and material handling, and ESCO energy audits in Sri Lanka.",
     extra=crumbs_ld([("Home", "/"), ("Solutions", "/solutions/")])
-) + header() + page_hero("steel-welding.jpg", [("Solutions", None)], "Engineering for a renewable Sri Lanka",
+) + header("solutions") + page_hero("steel-welding.jpg", [("Solutions", None)], "Engineering for a renewable Sri Lanka",
     "Biomass gasification is our core. Around it we design, fabricate and install everything from fuelwood systems to hydro turbines and cranes.") + f"""
 <section class="sec">
   <div class="wrap" style="display:grid;gap:clamp(64px,9vw,120px)">
 {"".join(f'''    <article class="split{' split--wr' if i % 2 else ' split--wl'}">
-      {'<a href="/solutions/' + d["slug"] + '/" class="media media--wide" data-mask>' + pic(d["img"], d["name"], attrs=' data-parallax="5"') + '</a>' if i % 2 else ''}
+      {'<a href="/solutions/' + d["slug"] + '/" class="media media--wide">' + pic(d["img"], d["name"], attrs=' data-parallax="5"') + '</a>' if i % 2 else ''}
       <div>
-        <span class="solution__no">0{i+1}</span>
         <h2 data-split>{d["name"]}</h2>
-        <p class="lede" data-reveal>{d["card"]}</p>
-        <p data-reveal><a class="link" href="/solutions/{d["slug"]}/">Explore {d["name"].lower()} {ARROW}</a></p>
+        <p class="lede">{d["card"]}</p>
+        <p><a class="link" href="/solutions/{d["slug"]}/">Explore {d["name"].lower()}</a></p>
       </div>
-      {'' if i % 2 else '<a href="/solutions/' + d["slug"] + '/" class="media media--wide" data-mask>' + pic(d["img"], d["name"], attrs=' data-parallax="5"') + '</a>'}
+      {'' if i % 2 else '<a href="/solutions/' + d["slug"] + '/" class="media media--wide">' + pic(d["img"], d["name"], attrs=' data-parallax="5"') + '</a>'}
     </article>
 ''' for i, d in enumerate(DIV))}  </div>
 </section>
@@ -525,7 +546,7 @@ def further_reading(slug):
     return f"""
 <section class="sec sec--line">
   <div class="wrap">
-    <div class="head"><h2 data-split>Further reading</h2><a class="link" href="/insights/" data-reveal>All energy guides {ARROW}</a></div>
+    <div class="head"><h2 data-split>Further reading</h2><a class="link" href="/insights/">All energy guides</a></div>
     {article_cards(arts)}
   </div>
 </section>
@@ -555,13 +576,12 @@ division("biomass-gasifiers",
 <section class="sec">
   <div class="wrap split split--top">
     <div>
-      <span class="label" data-reveal>What we replace</span>
       <h2 data-split>Off diesel, furnace oil and LPG</h2>
-      <p class="lede" data-reveal>EnerFab biomass systems can replace diesel, furnace oil (HFO) and LPG fired boilers, furnaces, kilns and dryers, and the fuel in internal combustion engines that drive electrical generators.</p>
-      <p data-reveal>We can also install combined heat and power (CHP) plants that supply electricity while using the waste heat for thermal energy. EnerFab is known for proposing new ways to cut the cost of thermal and electrical systems, using gasifiers we design and fabricate ourselves.</p>
-      <p data-reveal>Because we run energy plantations and an out-grower network of biomass suppliers, we can also supply your biomass on contract, so the plant always has fuel.</p>
+      <p class="lede">EnerFab biomass systems can replace diesel, furnace oil (HFO) and LPG fired boilers, furnaces, kilns and dryers, and the fuel in internal combustion engines that drive electrical generators.</p>
+      <p>We can also install combined heat and power (CHP) plants that supply electricity while using the waste heat for thermal energy. EnerFab is known for proposing new ways to cut the cost of thermal and electrical systems, using gasifiers we design and fabricate ourselves.</p>
+      <p>Because we run energy plantations and an out-grower network of biomass suppliers, we can also supply your biomass on contract, so the plant always has fuel.</p>
     </div>
-    <div class="panel" data-reveal>
+    <div class="panel">
       <h3>What EnerFab provides</h3>
       <ul class="checks">
         <li>Biomass gasifiers for industrial heating and electrical power generation</li>
@@ -576,8 +596,8 @@ division("biomass-gasifiers",
 
 <section class="sec sec--line">
   <div class="wrap">
-    <div class="head"><h2 data-split>Inside a gasifier plant</h2><p class="lede" data-reveal>Turn the model and tap the dots to follow fuelwood from the store to the flame and the engine.</p></div>
-    <div data-reveal>{plant_viewer()}</div>
+    <div class="head"><h2 data-split>Inside a gasifier plant</h2><p class="lede">Turn the model and tap the dots to follow fuelwood from the store to the flame and the engine.</p></div>
+    <div>{plant_viewer()}</div>
   </div>
 </section>
 
@@ -585,18 +605,18 @@ division("biomass-gasifiers",
   <div class="wrap">
     <div class="head"><h2 data-split>How the conversion works</h2></div>
     <ol class="process">
-      <li data-reveal><h3>Fuelwood in</h3><p>Fuelwood such as Gliricidia is chopped into small pieces and fed to the gasifier.</p></li>
-      <li data-reveal><h3>Gasification</h3><p>The gasifier converts the solid fuel into a combustible producer gas.</p></li>
-      <li data-reveal><h3>Piped like LPG</h3><p>The gas is piped to a burner on your boiler or dryer, or to a gas engine.</p></li>
-      <li data-reveal><h3>Heat and power</h3><p>Thermal energy, electricity, or both together as combined heat and power.</p></li>
+      <li><h3>Fuelwood in</h3><p>Fuelwood such as Gliricidia is chopped into small pieces and fed to the gasifier.</p></li>
+      <li><h3>Gasification</h3><p>The gasifier converts the solid fuel into a combustible producer gas.</p></li>
+      <li><h3>Piped like LPG</h3><p>The gas is piped to a burner on your boiler or dryer, or to a gas engine.</p></li>
+      <li><h3>Heat and power</h3><p>Thermal energy, electricity, or both together as combined heat and power.</p></li>
     </ol>
   </div>
 </section>
 
 <section class="sec sec--line">
   <div class="wrap">
-    <div class="head"><h2 data-split>Gasifier conversion compared</h2><p class="lede" data-reveal>Why EnerFab converts boilers with a gasifier and dual-fuel burner rather than replacing them with a wood-fired boiler.</p></div>
-    <div class="table-wrap" data-reveal>
+    <div class="head"><h2 data-split>Gasifier conversion compared</h2><p class="lede">Why EnerFab converts boilers with a gasifier and dual-fuel burner rather than replacing them with a wood-fired boiler.</p></div>
+    <div class="table-wrap">
       <table>
         <caption class="sr-only">Gasifier conversion compared with a wood-fired boiler</caption>
         <thead><tr><th scope="col"></th><th scope="col">Gasifier + dual-fuel burner</th><th scope="col">Wood-fired boiler</th></tr></thead>
@@ -609,8 +629,20 @@ division("biomass-gasifiers",
         </tbody>
       </table>
     </div>
-    <h3 style="margin:56px 0 18px" data-reveal>Reported figures</h3>
-    <div class="table-wrap" data-reveal>
+    <h3 style="margin:56px 0 18px">Models in service</h3>
+    <div class="table-wrap">
+      <table>
+        <caption class="sr-only">EnerFab gasifier models and where they run</caption>
+        <thead><tr><th scope="col">Model</th><th scope="col">Running at</th><th scope="col">Since</th></tr></thead>
+        <tbody>
+          <tr><td>WBG 160</td><td><a href="/projects/apollo-marine-fish-meal-gasifier/">Apollo Marine</a>, <a href="/projects/happy-hen-switz-lanka-gasifier/">Happy Hen</a></td><td>2013, 2018</td></tr>
+          <tr><td>WBG 250</td><td><a href="/projects/ceymac-rubber-horana-gasifier/">Ceymac Rubber</a>, <a href="/projects/heritance-kandalama-gasifier/">Heritance Kandalama</a>, <a href="/projects/bgn-rubber-factory-gasifier/">B.G.N. Rubber</a></td><td>2006, 2010, 2010</td></tr>
+          <tr><td>WBG 350</td><td><a href="/projects/sanmo-tsr-rubber-gasifier/">Sanmo TSR Factory</a></td><td>2010</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3 style="margin:56px 0 18px">Reported figures</h3>
+    <div class="table-wrap">
       <table>
         <caption class="sr-only">Gasifier figures reported in Tech Monitor, July–August 2007</caption>
         <thead><tr><th scope="col">Application</th><th scope="col">Capacity</th><th scope="col">Efficiency (claimed)</th><th scope="col">Installed cost</th></tr></thead>
@@ -626,13 +658,13 @@ division("biomass-gasifiers",
 
 <section class="sec sec--line">
   <div class="wrap grid-2" style="gap:56px 32px">
-    <div data-reveal>
+    <div>
       {video("Az4ZQNXVZ7U", "Gasifier installed by EnerFab to replace 50 litres per hour of diesel in a rubber processing plant", "Thermal: replacing 50 L/hr of diesel")}
       <h3 style="margin-top:26px">Thermal applications</h3>
       <p>Gasification converts solid fuel into a combustible gas, which can be piped just like LPG to a burner on a boiler or dryer.</p>
       <p class="muted">This dryer in a rubber processing plant had a diesel burner. The EnerFab team replaced it with a producer-gas burner and a gasifier, and it has operated from 2006 to date.</p>
     </div>
-    <div data-reveal>
+    <div>
       {video("088d9Otk_18", "EnerFab Green Engineering biomass gasifier generator set", "Electrical: gasifier generator set")}
       <h3 style="margin-top:26px">Electrical applications</h3>
       <p>Producer gas can run an internal combustion engine, which turns a generator to produce electricity.</p>
@@ -643,12 +675,12 @@ division("biomass-gasifiers",
 
 <section class="sec sec--line">
   <div class="wrap split">
-    <figure class="media media--wide" data-mask>{pic("kandalama-gasifier.jpg", "EnerFab gasifier at Kandalama Hotel")}<figcaption>Gasifier at Kandalama Hotel</figcaption></figure>
+    <figure class="media media--wide">{pic("kandalama-gasifier.jpg", "EnerFab gasifier at Kandalama Hotel")}<figcaption>Gasifier at Kandalama Hotel</figcaption></figure>
     <div>
       <h2 data-split>Serving industry since 2005</h2>
-      <p data-reveal>Kandalama Hotel and Tea Factory Hotel of the Aitken Spence Group, CW Mackie and other establishments have operated EnerFab gasifiers for more than a decade. In 2017 EnerFab installed a 200 kW electrical system, showing producer gas is clean enough to run an internal combustion engine.</p>
-      <p data-reveal>We have provided after-sales service to these industries since 2005. These long-running installations have proven economical while being far kinder to the environment.</p>
-      <p data-reveal><a class="link" href="/projects/">All projects {ARROW}</a> &nbsp; <a class="link" href="/faq/#gasifiers">Gasifier FAQ {ARROW}</a></p>
+      <p>Heritance Kandalama, the Tea Factory Hotel, C.W. Mackie’s rubber factory and other plants have run EnerFab gasifiers for more than a decade. In 2017 EnerFab installed a 200 kW electrical system, showing producer gas is clean enough to run an internal combustion engine.</p>
+      <p>We have provided after-sales service to these industries since 2005. These long-running installations have proven economical while being far kinder to the environment.</p>
+      <p><a class="link" href="/projects/">All projects</a> &nbsp; <a class="link" href="/faq/#gasifiers">Gasifier FAQ</a></p>
     </div>
   </div>
 </section>
@@ -671,12 +703,11 @@ division("fuelwood-biomass-supply",
 <section class="sec">
   <div class="wrap split split--top">
     <div>
-      <span class="label" data-reveal>Energy partner, end to end</span>
       <h2 data-split>Your fuel, secured</h2>
-      <p class="lede" data-reveal>EnerFab pioneered gasification-based biomass energy in Sri Lanka and has completed industrial energy conversions in many sectors. As your energy partner, we cover every part of the business, including fuelwood supply and plantations, to keep your plant safely supplied.</p>
-      <p data-reveal>Fuelwood comes from short-rotation coppicing of fast-growing leguminous trees, collected through a network of 3,000 farmers and a supplier base of more than 2,000 across the island, outside the North and East.</p>
+      <p class="lede">EnerFab pioneered gasification-based biomass energy in Sri Lanka and has completed industrial energy conversions in many sectors. As your energy partner, we cover every part of the business, including fuelwood supply and plantations, to keep your plant safely supplied.</p>
+      <p>Fuelwood comes from short-rotation coppicing of fast-growing leguminous trees, collected through a network of 3,000 farmers and a supplier base of more than 2,000 across the island, outside the North and East.</p>
     </div>
-    <div class="ba" data-sweep data-reveal>
+    <div class="ba" data-sweep>
       {pic("plantation-2008-seedlings.jpg", "Young fuelwood plants at 2 by 1 metre spacing in 2008")}
       {pic("plantation-mature.jpg", "The plantation at maturity", cls="ba__after")}
       <span class="ba__line"></span>
@@ -688,26 +719,26 @@ division("fuelwood-biomass-supply",
 
 <section class="sec sec--line">
   <div class="wrap">
-    <div class="head"><h2 data-split>Nawagaththegama model plantation</h2><p class="lede" data-reveal>Puttalam district. Planted in the Maha season of 2008 on former scrubland.</p></div>
+    <div class="head"><h2 data-split>Nawagaththegama model plantation</h2><p class="lede">Puttalam district. Planted in the Maha season of 2008 on former scrubland.</p></div>
     <div class="counters" style="margin-top:0">
       <div class="counter"><b><span data-count="40000">40,000</span></b><span>plants</span></div>
       <div class="counter"><b>2 × 1<small>m</small></b><span>planting spacing</span></div>
       <div class="counter"><b data-count="2008" data-from="1995" data-plain="1">2008</b><span>established, Maha season</span></div>
       <div class="counter"><b><span data-count="3000">3,000</span></b><span>farmers in the collection network</span></div>
     </div>
-    <p class="measure" style="margin-top:40px" data-reveal>The land was scrubland before planting. It is now lush green vegetation that enriches the soil with nitrogen, supplies fuel to industry and improves the local microclimate.</p>
-    <div class="gallery" style="margin-top:40px" data-reveal>{"".join(f'<button type="button">{pic(n, a, sizes="(max-width: 760px) 50vw, 16vw")}</button>' for n, a in [("plantation-scrubland.jpg", "Nawagaththegama site before planting"), ("plantation-2008-seedlings.jpg", "Young plants at 2 by 1 metre spacing"), ("plantation-young.jpg", "Plantation establishing"), ("plantation-growing.jpg", "Plantation growing"), ("plantation-mature.jpg", "Mature energy crop"), ("plantation-hills.jpg", "The plantation across the hills")])}</div>
+    <p class="measure" style="margin-top:40px">The land was scrubland before planting. It is now lush green vegetation that enriches the soil with nitrogen, supplies fuel to industry and improves the local microclimate.</p>
+    <div class="gallery" style="margin-top:40px">{"".join(f'<button type="button">{pic(n, a, sizes="(max-width: 760px) 50vw, 16vw")}</button>' for n, a in [("plantation-scrubland.jpg", "Nawagaththegama site before planting"), ("plantation-2008-seedlings.jpg", "Young plants at 2 by 1 metre spacing"), ("plantation-young.jpg", "Plantation establishing"), ("plantation-growing.jpg", "Plantation growing"), ("plantation-mature.jpg", "Mature energy crop"), ("plantation-hills.jpg", "The plantation across the hills")])}</div>
   </div>
 </section>
 
 <section class="sec sec--line">
   <div class="wrap grid-2">
-    <div class="panel" data-reveal>
+    <div class="panel">
       <h3>Why a power plant needs a reliable fuelwood supplier</h3>
       <p>If you invest in a biomass power plant, you need real control over your own fuelwood supply. Authorities expect it when you plan the project and seek approvals.</p>
       <p style="margin:0">If supply networks fall short, the whole project fails unless your own supply carries it until the network recovers. In EnerFab’s view, your own share should be at least 50%.</p>
     </div>
-    <div class="panel" data-reveal>
+    <div class="panel">
       <h3>Why choose EnerFab as your supplier</h3>
       <ul class="checks">
         <li>A market that can be linked directly with plantations</li>
@@ -724,7 +755,7 @@ division("fuelwood-biomass-supply",
   <div class="wrap">
     <div class="head"><h2 data-split>Wood-handling equipment by EnerFab</h2></div>
     <div class="grid-2">
-      <div class="panel product" data-reveal>
+      <div class="panel product">
         <div class="product__imgs">{pic("wood-grab-open.jpg", "EnerFab Wood Grab EWG 1, jaws open", sizes="180px")}{pic("wood-grab-closed.jpg", "EnerFab Wood Grab EWG 1, jaws closed", sizes="180px")}</div>
         <div>
           <h3>Wood Grab EWG 1</h3>
@@ -736,10 +767,10 @@ division("fuelwood-biomass-supply",
             <div><dt>Jaw diameter</dt><dd>1,120 – 2,200 mm</dd></div>
             <div><dt>Price</dt><dd>US$ 10,000</dd></div>
           </dl>
-          <p style="margin-top:20px"><a class="link" href="/contact/?interest=Wood%20Grab%20EWG%201#inquiry">Ask about the EWG 1 {ARROW}</a></p>
+          <p style="margin-top:20px"><a class="link" href="/contact/?interest=Wood%20Grab%20EWG%201#inquiry">Ask about the EWG 1</a></p>
         </div>
       </div>
-      <div class="panel product" data-reveal>
+      <div class="panel product">
         <div class="product__imgs">{pic("wood-chopper-dm500.jpg", "EnerFab Wood Chopper DM500", sizes="180px")}</div>
         <div>
           <h3>Wood Chopper DM500</h3>
@@ -749,7 +780,7 @@ division("fuelwood-biomass-supply",
             <div><dt>Use</dt><dd>Gasifier feed</dd></div>
             <div><dt>Price</dt><dd>US$ 5,000</dd></div>
           </dl>
-          <p style="margin-top:20px"><a class="link" href="/contact/?interest=Wood%20Chopper%20DM500#inquiry">Ask about the DM500 {ARROW}</a></p>
+          <p style="margin-top:20px"><a class="link" href="/contact/?interest=Wood%20Chopper%20DM500#inquiry">Ask about the DM500</a></p>
         </div>
       </div>
     </div>
@@ -768,12 +799,11 @@ division("steel-fabrication",
 <section class="sec">
   <div class="wrap split split--top">
     <div>
-      <span class="label" data-reveal>A core competency</span>
       <h2 data-split>Engineered before it is welded</h2>
-      <p class="lede" data-reveal>Design and fabrication is one of EnerFab’s core competencies. We employ qualified, experienced civil and mechanical engineers and work to international design standards.</p>
-      <p data-reveal>Our design process uses analytical, computational and software modelling. That lets us offer designs that are stronger and better made, at a lower cost. EnerFab also specialises in corrosion protection.</p>
+      <p class="lede">Design and fabrication is one of EnerFab’s core competencies. We employ qualified, experienced civil and mechanical engineers and work to international design standards.</p>
+      <p>Our design process uses analytical, computational and software modelling. That lets us offer designs that are stronger and better made, at a lower cost. EnerFab also specialises in corrosion protection.</p>
     </div>
-    <div class="panel" data-reveal>
+    <div class="panel">
       <h3>We design, fabricate and install</h3>
       <ul class="checks">
         <li>Steel lattice structures</li><li>Steel buildings</li><li>Large advertising structures</li><li>Steel penstock pipelines</li>
@@ -784,8 +814,8 @@ division("steel-fabrication",
 </section>
 <section class="sec sec--line">
   <div class="wrap grid-2">
-    <figure class="media media--wide" data-mask>{pic("steel-lattice.jpg", "Steel lattice structure fabricated by EnerFab", attrs=' data-parallax="5"')}</figure>
-    <figure class="media media--wide" data-mask>{pic("steel-sections.jpg", "Fabricated steel box sections", attrs=' data-parallax="5"')}</figure>
+    <figure class="media media--wide">{pic("steel-lattice.jpg", "Steel lattice structure fabricated by EnerFab", attrs=' data-parallax="5"')}</figure>
+    <figure class="media media--wide">{pic("steel-sections.jpg", "Fabricated steel box sections", attrs=' data-parallax="5"')}</figure>
   </div>
 </section>
 """, ["mini-hydro-power-plants", "material-handling", "biomass-gasifiers"])
@@ -800,21 +830,20 @@ division("mini-hydro-power-plants",
 <section class="sec">
   <div class="wrap split split--top">
     <div>
-      <span class="label" data-reveal>Turnkey hydro engineering</span>
       <h2 data-split>Every head, every output</h2>
-      <p class="lede" data-reveal>We offer the entire range of hydro power equipment and services: design, engineering, manufacturing, installation and servicing, for all heads and outputs and all types of turbine, in horizontal or vertical orientation.</p>
-      <p data-reveal>GUGLER is one of the world’s technology leaders in water turbines, supplying Kaplan, Pelton and Francis turbines with outputs from 5 kW to 10 MW.</p>
-      <ul class="tags" data-reveal><li>Kaplan</li><li>Pelton</li><li>Francis</li><li>5 kW – 10 MW</li><li>Horizontal and vertical</li></ul>
+      <p class="lede">We offer the entire range of hydro power equipment and services: design, engineering, manufacturing, installation and servicing, for all heads and outputs and all types of turbine, in horizontal or vertical orientation.</p>
+      <p>GUGLER is one of the world’s technology leaders in water turbines, supplying Kaplan, Pelton and Francis turbines with outputs from 5 kW to 10 MW.</p>
+      <ul class="tags"><li>Kaplan</li><li>Pelton</li><li>Francis</li><li>5 kW – 10 MW</li><li>Horizontal and vertical</li></ul>
     </div>
-    <figure class="media media--wide" data-mask>{pic("hydro-generators.jpg", "Turbine generators at a mini-hydro power plant", attrs=' data-parallax="5"')}</figure>
+    <figure class="media media--wide">{pic("hydro-generators.jpg", "Turbine generators at a mini-hydro power plant", attrs=' data-parallax="5"')}</figure>
   </div>
 </section>
 <section class="sec sec--line">
   <div class="wrap split split--top">
     <h2 data-split>Completed projects</h2>
     <ol class="timeline"><span class="timeline__fill"></span>
-      <li data-reveal><span class="timeline__year">Dec 2009</span><h3>Aitken Spence Power</h3><p>Aitken Spence Power signed for GUGLER hydro turbines for one of its mini-hydro development sites. EnerFab was assigned the installation of the machinery and local technical support.</p></li>
-      <li data-reveal><span class="timeline__year">Mar 2010</span><h3>Kirkoswald hydropower project</h3><p>Bogo Power (Pvt) Ltd, a holding company of the Stassen Group, awarded GUGLER Water Turbines a turnkey contract for three Francis turbines with an installed capacity of 4.5 MW, including all electromechanical equipment.</p></li>
+      <li><span class="timeline__year">Dec 2009</span><h3>Aitken Spence Power</h3><p>Aitken Spence Power signed for GUGLER hydro turbines for one of its mini-hydro development sites. EnerFab was assigned the installation of the machinery and local technical support.</p></li>
+      <li><span class="timeline__year">Mar 2010</span><h3>Kirkoswald hydropower project</h3><p>Bogo Power (Pvt) Ltd, a holding company of the Stassen Group, awarded GUGLER Water Turbines a turnkey contract for three Francis turbines with an installed capacity of 4.5 MW, including all electromechanical equipment.</p></li>
     </ol>
   </div>
 </section>
@@ -830,16 +859,15 @@ division("material-handling",
 <section class="sec">
   <div class="wrap split split--top">
     <div>
-      <span class="label" data-reveal>Lifting, handling, access</span>
       <h2 data-split>Loads up to 160 tons</h2>
-      <p class="lede" data-reveal>Our cranes handle a wide range of loads with simple push-button control. EnerFab supplies and installs standard cranes and hoists, and offers a design and manufacturing service for special requirements.</p>
-      <p data-reveal>International partner: ATT Lifting Equipment Technology JSC (<a href="https://www.attecranes.com" rel="noopener" target="_blank">attecranes.com</a>).</p>
-      <h3 style="margin-top:36px" data-reveal>Suspended powered access</h3>
-      <ul class="checks checks--cols" data-reveal><li>Temporary suspended access</li><li>Permanent suspended access</li><li>Industry-specific products</li><li>Safety systems</li></ul>
+      <p class="lede">Our cranes handle a wide range of loads with simple push-button control. EnerFab supplies and installs standard cranes and hoists, and offers a design and manufacturing service for special requirements.</p>
+      <p>International partner: ATT Lifting Equipment Technology JSC (<a href="https://www.attecranes.com" rel="noopener" target="_blank">attecranes.com</a>).</p>
+      <h3 style="margin-top:36px">Suspended powered access</h3>
+      <ul class="checks checks--cols"><li>Temporary suspended access</li><li>Permanent suspended access</li><li>Industry-specific products</li><li>Safety systems</li></ul>
     </div>
     <div>
-      <figure class="media media--wide" style="margin-bottom:24px" data-mask>{pic("crane.jpg", "Heavy crane on site", attrs=' data-parallax="5"')}</figure>
-      <div class="table-wrap" data-reveal>
+      <figure class="media media--wide" style="margin-bottom:24px">{pic("crane.jpg", "Heavy crane on site", attrs=' data-parallax="5"')}</figure>
+      <div class="table-wrap">
         <table>
           <caption class="sr-only">Crane types with maximum load and span</caption>
           <thead><tr><th scope="col">Crane type</th><th scope="col">Load</th><th scope="col">Span</th></tr></thead>
@@ -868,20 +896,20 @@ division("esco-energy-solutions",
 <section class="sec">
   <div class="wrap">
     <div class="grid-2">
-      <div class="panel" data-reveal><h3>Consultancy services</h3><ul class="checks"><li>Preliminary energy audits</li><li>Detailed energy audits</li><li>Other energy studies</li></ul></div>
-      <div class="panel" data-reveal><h3>Energy-saving implementation</h3><p style="margin:0">EnerFab implements energy-saving projects on a turnkey basis, with a payback guarantee.</p></div>
-      <div class="panel" data-reveal><h3>Metering instruments</h3><p style="margin:0">EnerFab is equipped with modern energy metering instruments for on-site measurement.</p></div>
-      <div class="panel" data-reveal><h3>Experience</h3><p style="margin:0">More than 15 detailed energy audits completed in knitted-garment factories, tea factories and other sectors.</p></div>
+      <div class="panel"><h3>Consultancy services</h3><ul class="checks"><li>Preliminary energy audits</li><li>Detailed energy audits</li><li>Other energy studies</li></ul></div>
+      <div class="panel"><h3>Energy-saving implementation</h3><p style="margin:0">EnerFab implements energy-saving projects on a turnkey basis, with a payback guarantee.</p></div>
+      <div class="panel"><h3>Metering instruments</h3><p style="margin:0">EnerFab is equipped with modern energy metering instruments for on-site measurement.</p></div>
+      <div class="panel"><h3>Experience</h3><p style="margin:0">More than 15 detailed energy audits completed in knitted-garment factories, tea factories and other sectors.</p></div>
     </div>
   </div>
 </section>
 <section class="sec sec--line">
   <div class="wrap split">
-    <figure class="media media--wide" data-mask>{pic("energy-audit-pipework.jpg", "Industrial pipework and metering", attrs=' data-parallax="5"')}</figure>
+    <figure class="media media--wide">{pic("energy-audit-pipework.jpg", "Industrial pipework and metering", attrs=' data-parallax="5"')}</figure>
     <div>
       <h2 data-split>Audit first, then switch fuels</h2>
-      <p data-reveal>An energy audit shows where heat and power are lost. Where a boiler, dryer or kiln still burns diesel, furnace oil or LPG, a biomass gasifier conversion is often the next step.</p>
-      <p data-reveal><a class="link" href="/solutions/biomass-gasifiers/">Biomass gasifiers {ARROW}</a></p>
+      <p>An energy audit shows where heat and power are lost. Where a boiler, dryer or kiln still burns diesel, furnace oil or LPG, a biomass gasifier conversion is often the next step.</p>
+      <p><a class="link" href="/solutions/biomass-gasifiers/">Biomass gasifiers</a></p>
     </div>
   </div>
 </section>
@@ -889,68 +917,67 @@ division("esco-energy-solutions",
 
 # ================================================================ PROJECTS
 proj = head("/projects/", "Biomass Gasifier Projects Sri Lanka | Case Studies | EnerFab",
-    "EnerFab projects since 2005: gasifiers at Kandalama and Tea Factory hotels, a 200 kW gasifier generator, a diesel dryer converted in 2006, GUGLER mini-hydro and energy audits.",
+    "EnerFab gasifiers at Heritance Kandalama, Ceymac Rubber, Apollo Marine, Happy Hen and more: 68,840 tonnes of CO2 saved, checked by Sri Lanka's energy authority.",
     extra=crumbs_ld([("Home", "/"), ("Projects", "/projects/")]) + ld({"@context": "https://schema.org", "@type": "CollectionPage", "url": SITE + "/projects/",
         "name": "EnerFab projects", "publisher": {"@id": ORG_ID},
         "hasPart": [{"@type": "Article", "headline": pr["name"], "url": f"{SITE}/projects/{pr['slug']}/"} for pr in PROJECTS]})
-) + header("projects") + page_hero("kandalama-gasifier.jpg", [("Projects", None)], "Projects running since 2005",
-    "Gasifiers, plantations, hydro and energy audits delivered by EnerFab across Sri Lanka.") + f"""
+) + header("projects") + page_hero("kandalama-gasifier.jpg", [("Projects", None)], "Plants that are still running",
+    "Rubber factories, hotels, a fish meal plant and an egg farm, plus our plantation, hydro and energy audit work.") + f"""
 <section class="sec">
-  <div class="wrap" style="display:grid;gap:clamp(56px,8vw,100px)">
-{"".join(f'''    <article class="split{' split--wr' if i % 2 == 0 else ' split--wl'}">
-      {'<a class="media media--wide" data-mask href="/projects/' + pr["slug"] + '/" tabindex="-1" aria-hidden="true">' + pic(pr["img"], pr["name"]) + '</a>' if i % 2 == 0 else ''}
-      <div>
-        <span class="solution__no">{pr["tag"]}</span>
-        <h2 data-split style="font-size:clamp(1.8rem,3.6vw,3rem)"><a href="/projects/{pr["slug"]}/" style="color:inherit;text-decoration:none">{pr["name"]}</a></h2>
-        <p class="lede" data-reveal style="color:var(--green)">{pr["sub"]}</p>
-        <p data-reveal>{pr["card"]}</p>
-        <p data-reveal><a class="link" href="/projects/{pr["slug"]}/">Read the project {ARROW}</a> &nbsp; <a class="link" href="/solutions/{pr["div"]}/">{DIVS[pr["div"]]["name"]} {ARROW}</a></p>
-      </div>
-      {'' if i % 2 == 0 else '<a class="media media--wide" data-mask href="/projects/' + pr["slug"] + '/" tabindex="-1" aria-hidden="true">' + pic(pr["img"], pr["name"]) + '</a>'}
-    </article>
-''' for i, pr in enumerate(PROJECTS))}  </div>
+  <div class="wrap">
+    <ul class="plist">
+{"".join(f'''      <li><a href="/projects/{pr["slug"]}/"><span class="plist__pic{' is-paper' if pr["img"].startswith("letter-") else ''}">{pic(pr["img"], "", sizes="(max-width: 760px) 100vw, 50vw")}</span><span class="plist__tag">{pr["tag"]}</span><h2>{pr["name"]}</h2><p>{pr["card"]}</p></a></li>
+''' for pr in PROJECTS)}    </ul>
+  </div>
+</section>
+<section class="sec proof">
+  <div class="wrap">
+    <div class="proof__head"><h2 data-split>Years of running, side by side</h2><p class="proof__sum">Checked by the Sri Lanka Sustainable Energy Authority in April 2023.</p></div>
+    {ledger()}
+  </div>
 </section>
 {cta()}""" + footer()
 page("/projects/", "projects/index.html", proj, "0.8")
 
 def project_cards(prs):
     return '<div class="grid-3">' + "".join(
-        f'<a class="panel" style="text-decoration:none;color:inherit" href="/projects/{o["slug"]}/" data-reveal><span class="solution__no">{o["tag"]}</span><h3>{o["name"]}</h3><p class="muted" style="margin-bottom:18px">{o["card"]}</p><span class="link">Read the project {ARROW}</span></a>' for o in prs) + "</div>"
+        f'<a class="panel" style="text-decoration:none;color:inherit" href="/projects/{o["slug"]}/"><span class="plist__tag">{o["tag"]}</span><h3>{o["name"]}</h3><p class="muted" style="margin-bottom:18px">{o["card"]}</p><span class="link">Read the project</span></a>' for o in prs) + "</div>"
 
 for n, pr in enumerate(PROJECTS):
     url = f"{SITE}/projects/{pr['slug']}/"
     pr_ld = ld({"@context": "https://schema.org", "@type": "Article", "@id": url + "#article", "headline": pr["name"] + ": " + pr["sub"],
-        "description": pr["desc"], "image": f"{SITE}/assets/img/{pr['img']}", "datePublished": "2026-11-14",
+        "description": pr["desc"], "image": f"{SITE}/assets/img/{pr['img']}", "datePublished": "2026-12-20" if pr["img"].startswith("letter-") else "2026-11-14",
         "author": {"@id": ORG_ID}, "publisher": {"@id": ORG_ID}, "mainEntityOfPage": url, "inLanguage": "en-LK",
         "about": {"@id": f"{SITE}/solutions/{pr['div']}/#service"}})
     facts = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in pr["facts"])
-    vids = "".join(f'<div data-reveal style="margin:28px 0">{video(v, t)}</div>' for v, t in pr["video"])
+    vids = "".join(f'<div style="margin:28px 0">{video(v, t)}</div>' for v, t in pr["video"])
     gal = ""
     if len(pr["gallery"]) > 1:
-        gal = '<div class="gallery" style="margin:28px 0;grid-template-columns:repeat(3,1fr)" data-reveal>' + "".join(f'<button type="button">{pic(i, a, sizes="(max-width: 760px) 33vw, 16vw")}</button>' for i, a in pr["gallery"]) + "</div>" + f'<dialog class="lightbox" data-gallery><button class="lightbox__close" type="button" aria-label="Close">×</button><img src="/assets/img/{pr["gallery"][0][0]}" alt=""><p></p></dialog>'
+        gal = '<div class="gallery" style="margin:28px 0;grid-template-columns:repeat(3,1fr)">' + "".join(f'<button type="button">{pic(i, a, sizes="(max-width: 760px) 33vw, 16vw")}</button>' for i, a in pr["gallery"]) + "</div>" + f'<dialog class="lightbox" data-gallery><button class="lightbox__close" type="button" aria-label="Close">×</button><img src="/assets/img/{pr["gallery"][0][0]}" alt=""><p></p></dialog>'
     elif pr["gallery"]:
         i, a = pr["gallery"][0]
-        gal = f'<figure class="media media--wide" style="margin:28px 0" data-mask>{pic(i, a)}</figure>'
-    src = "".join(f'<li><a href="{u}" rel="noopener" target="_blank">{html.escape(t)}</a></li>' for t, u in pr["sources"])
+        gal = f'<figure class="media media--wide" style="margin:28px 0">{pic(i, a)}</figure>'
+    src = "".join(f'<li><a href="{u}"{"" if u.startswith("/") else " rel=noopener target=_blank"}>{html.escape(t)}</a></li>' for t, u in pr["sources"])
     guides = [a for a in ARTICLES if a["slug"] in pr["guides"]]
     others = [PROJECTS[(n + k) % len(PROJECTS)] for k in (1, 2, 3)]
     h, how = pr["how"]
-    content = head(f"/projects/{pr['slug']}/", pr["seo"], pr["desc"], image=pr["img"],
+    quote = "".join(f"""<figure class="letter letter--wide"><button type="button" class="letter__paper" data-open="the-letter" aria-label="Read the signed letter">{pic(l["img"], "", sizes="(max-width: 760px) 100vw, 320px")}<span>Read the letter</span></button><div><blockquote>“{l["quote"]}”</blockquote><figcaption><b>{l["who"]}</b>{l["role"]}, {l["org"]}</figcaption></div></figure>{letter_dialog(l, "the-letter")}""" for l in LETTERS if l["slug"] == pr["slug"])
+    content = head(f"/projects/{pr['slug']}/", pr["seo"], pr["desc"], image="og-image.jpg" if pr["img"].startswith("letter-") else pr["img"],
         extra=crumbs_ld([("Home", "/"), ("Projects", "/projects/"), (pr["name"], f"/projects/{pr['slug']}/")]) + pr_ld
     ) + header("projects") + page_hero(pr["img"], [("Projects", "/projects/"), (pr["name"], None)], pr["name"], pr["sub"]) + f"""
 <section class="sec">
   <div class="wrap article">
     <aside class="article__side">
-      <div class="panel" data-reveal>
+      <div class="panel">
         <h2 style="font-size:1.1rem;margin-bottom:16px">Project facts</h2>
         <dl class="facts">{facts}</dl>
       </div>
-      <a class="btn btn--primary" href="/contact/#inquiry" data-magnetic>Plan a similar project {ARROW}</a>
+      <a class="btn btn--primary" href="/contact/#inquiry" data-magnetic>Plan a similar project</a>
     </aside>
     <article class="prose">
-      <span class="solution__no">{pr["tag"]}</span>
       <h2>The project</h2>
       {pr["body"]}
+      {quote}
       {vids}{gal}
       <h2>{h}</h2>
       {how}
@@ -960,10 +987,10 @@ for n, pr in enumerate(PROJECTS):
     </article>
   </div>
 </section>
-{'<section class="sec sec--line"><div class="wrap"><div class="head"><h2 data-split>Related guides</h2><a class="link" href="/insights/" data-reveal>All guides ' + ARROW + '</a></div>' + article_cards(guides) + '</div></section>' if guides else ''}
+{'<section class="sec sec--line"><div class="wrap"><div class="head"><h2 data-split>Related guides</h2><a class="link" href="/insights/">All guides</a></div>' + article_cards(guides) + '</div></section>' if guides else ''}
 <section class="sec sec--line">
   <div class="wrap">
-    <div class="head"><h2 data-split>More projects</h2><a class="link" href="/projects/" data-reveal>All projects {ARROW}</a></div>
+    <div class="head"><h2 data-split>More projects</h2><a class="link" href="/projects/">All projects</a></div>
     {project_cards(others)}
   </div>
 </section>
@@ -1005,7 +1032,7 @@ faqp = head("/faq/", "Biomass Gasifier FAQ Sri Lanka | Technical Questions | Ene
   <div class="wrap" style="display:grid;gap:clamp(64px,9vw,120px)">
 {"".join(f'''    <div class="split split--top" id="{gid}">
       <h2 data-split>{gname}</h2>
-      <div class="faq" data-reveal>{"".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in qs)}</div>
+      <div class="faq">{"".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in qs)}</div>
     </div>
 ''' for gid, gname, qs in faq_groups)}  </div>
 </section>
@@ -1021,20 +1048,19 @@ about = head("/about/", "About EnerFab | Renewable Energy Company Sri Lanka Sinc
 <section class="sec">
   <div class="wrap split">
     <div>
-      <span class="label" data-reveal>Who we are</span>
       <h2 data-split>Technology, plus the fuel to run it</h2>
-      <p class="lede" data-reveal>EnerFab was founded in 2005 with a vision to provide biomass-based renewable energy solutions to local industry.</p>
-      <p data-reveal>Since then, EnerFab has delivered turnkey biomass technology together with biomass from sustainable energy plantations, collected through a network of 3,000 farmers. Our qualified civil and mechanical engineers also deliver steel fabrication, mini-hydro, material handling and energy-efficiency projects.</p>
+      <p class="lede">EnerFab was founded in 2005 with a vision to provide biomass-based renewable energy solutions to local industry.</p>
+      <p>Since then, EnerFab has delivered turnkey biomass technology together with biomass from sustainable energy plantations, collected through a network of 3,000 farmers. Our qualified civil and mechanical engineers also deliver steel fabrication, mini-hydro, material handling and energy-efficiency projects.</p>
     </div>
-    <figure class="media media--wide" data-mask>{pic("commissioning-250kw-gasifier.jpg", "EnerFab engineers checking a gasifier with a thermal camera", attrs=' data-parallax="5"')}<figcaption>Commissioning a gasifier</figcaption></figure>
+    <figure class="media media--wide">{pic("commissioning-250kw-gasifier.jpg", "EnerFab engineers checking a gasifier with a thermal camera", attrs=' data-parallax="5"')}<figcaption>Commissioning a gasifier</figcaption></figure>
   </div>
 </section>
 
 <section class="sec sec--line">
   <div class="wrap split split--top">
     <div>
-      <span class="label" data-reveal>Vision</span>
-      <ul class="checks" style="font-size:1.15rem" data-reveal>
+      <h2>Vision</h2>
+      <ul class="checks" style="font-size:1.15rem">
         <li>Re-greening Sri Lanka</li>
         <li>Restoring Sri Lanka’s pristine environment</li>
         <li>Revitalising rural employment and prosperity throughout Sri Lanka</li>
@@ -1042,8 +1068,8 @@ about = head("/about/", "About EnerFab | Renewable Energy Company Sri Lanka Sinc
       </ul>
     </div>
     <div>
-      <span class="label" data-reveal>Mission</span>
-      <ul class="checks" data-reveal>
+      <h2>Mission</h2>
+      <ul class="checks">
         <li>To promote growing trees, shrubs, plantations and living organisms as a natural, renewable source of food, fertility and fuel.</li>
         <li>To promote building and installing equipment that processes Sri Lanka’s natural, renewable resources to generate electricity and heat in an environmentally sound way, through solar, hydro, biomass and wind.</li>
         <li>To design, fabricate, install and operate the structures and equipment to achieve this.</li>
@@ -1054,10 +1080,10 @@ about = head("/about/", "About EnerFab | Renewable Energy Company Sri Lanka Sinc
 
 <section class="sec sec--line">
   <div class="wrap split">
-    <div data-reveal>{video("P8rSUtO4fnU", "Energy Plantation", "Energy plantation")}</div>
+    <div>{video("P8rSUtO4fnU", "Energy Plantation", "Energy plantation")}</div>
     <div>
       <h2 data-split>The late Founder Chairman</h2>
-      <p data-reveal>EnerFab’s late Founder Chairman championed energy plantations as the way to re-green Sri Lanka. His film on the Energy Plantation, above, still sums up why EnerFab exists.</p>
+      <p>EnerFab’s late Founder Chairman championed energy plantations as the way to re-green Sri Lanka. His film on the Energy Plantation, above, still sums up why EnerFab exists.</p>
     </div>
   </div>
 </section>
@@ -1066,16 +1092,19 @@ about = head("/about/", "About EnerFab | Renewable Energy Company Sri Lanka Sinc
   <div class="wrap split split--top">
     <div>
       <h2 data-split>Milestones</h2>
-      <p class="lede" data-reveal>EnerFab-installed gasifiers have operated for over a decade in several Sri Lankan industries.</p>
+      <p class="lede">EnerFab-installed gasifiers have operated for over a decade in several Sri Lankan industries.</p>
     </div>
     <ol class="timeline"><span class="timeline__fill"></span>
-      <li data-reveal><span class="timeline__year">2005</span><h3>EnerFab founded</h3><p>Set up to bring biomass renewable energy to local industry.</p></li>
-      <li data-reveal><span class="timeline__year">2006</span><h3>Diesel dryer converted</h3><p>A rubber processing dryer moved from a diesel burner to producer gas, and has operated from 2006 to date.</p></li>
-      <li data-reveal><span class="timeline__year">2007</span><h3>Named the leading gasifier maker</h3><p>A University of Moratuwa review in Tech Monitor named EnerFab the leading designer and manufacturer of gasifiers in Sri Lanka.</p></li>
-      <li data-reveal><span class="timeline__year">2008</span><h3>Nawagaththegama plantation</h3><p>40,000 fuelwood plants planted on former scrubland in the Puttalam district.</p></li>
-      <li data-reveal><span class="timeline__year">2009</span><h3>GUGLER hydro installation</h3><p>EnerFab installed GUGLER turbines and provided technical support at an Aitken Spence Power mini-hydro site.</p></li>
-      <li data-reveal><span class="timeline__year">2017</span><h3>200 kW electrical system</h3><p>A gasifier generator running on waste wood proved producer gas can run an internal combustion engine.</p></li>
-      <li data-reveal><span class="timeline__year">2018</span><h3>Poultry farm, Puttalam</h3><p>EnerFab undertook a gasification plant to replace LPG at a poultry farm.</p></li>
+      <li><span class="timeline__year">2005</span><h3>EnerFab founded</h3><p>Set up to bring biomass renewable energy to local industry.</p></li>
+      <li><span class="timeline__year">2006</span><h3>First long-running gasifier</h3><p>A rubber processing dryer moved from a diesel burner to producer gas, and has operated from 2006 to date.</p></li>
+      <li><span class="timeline__year">2007</span><h3>Named the leading gasifier maker</h3><p>A University of Moratuwa review in Tech Monitor named EnerFab the leading designer and manufacturer of gasifiers in Sri Lanka.</p></li>
+      <li><span class="timeline__year">2008</span><h3>Nawagaththegama plantation</h3><p>40,000 fuelwood plants planted on former scrubland in the Puttalam district.</p></li>
+      <li><span class="timeline__year">2009</span><h3>GUGLER hydro installation</h3><p>EnerFab installed GUGLER turbines and provided technical support at an Aitken Spence Power mini-hydro site.</p></li>
+      <li><span class="timeline__year">2010</span><h3>Three more plants</h3><p>Gasifiers start at Heritance Kandalama, Sanmo TSR Factory and B.G.N. Rubber Factory.</p></li>
+      <li><span class="timeline__year">2013</span><h3>Apollo Marine</h3><p>A fish meal dryer moves from diesel to a WBG 160 gasifier.</p></li>
+      <li><span class="timeline__year">2017</span><h3>200 kW electrical system</h3><p>A gasifier generator running on waste wood proved producer gas can run an internal combustion engine.</p></li>
+      <li><span class="timeline__year">2018</span><h3>Happy Hen egg farm</h3><p>A WBG 160 gasifier replaces LP gas at the Switz Lanka farm in Madurankuliya.</p></li>
+      <li><span class="timeline__year">2023</span><h3>Checked by the energy authority</h3><p>The Sri Lanka Sustainable Energy Authority lists seven EnerFab gasifiers and 68,840 tonnes of CO₂ saved.</p></li>
     </ol>
   </div>
 </section>
@@ -1098,7 +1127,7 @@ vp = head("/videos/", "Biomass Gasifier Videos | EnerFab Sri Lanka",
     "Gasifiers, generators and plantations, filmed in Sri Lankan industry.") + f"""
 <section class="sec">
   <div class="wrap grid-2" style="gap:72px 32px">
-{"".join(f'''    <article class="vcard" data-reveal>{video(y, t)}<h2>{t}</h2><p><span style="color:var(--ember)">{tag}.</span> {d}</p></article>
+{"".join(f'''    <article class="vcard">{video(y, t)}<h2>{t}</h2><p><span style="color:var(--leaf)">{tag}.</span> {d}</p></article>
 ''' for y, t, tag, d in vids)}  </div>
   <div class="wrap"><p class="muted" style="margin-top:64px">More on the <a href="https://www.youtube.com/channel/UCOWz3FGpK5kuBd6PYCL0LBg" target="_blank" rel="noopener">EnerFab YouTube channel</a>.</p></div>
 </section>
@@ -1106,25 +1135,42 @@ vp = head("/videos/", "Biomass Gasifier Videos | EnerFab Sri Lanka",
 page("/videos/", "videos/index.html", vp, "0.6")
 
 # ================================================================ RECOGNITION
-rp = head("/recognition/", "Recognition & Press | EnerFab Biomass Gasifiers Sri Lanka",
-    "Independent recognition for EnerFab: the University of Moratuwa’s Tech Monitor review naming EnerFab Sri Lanka’s leading gasifier maker, the Sunday Times, Daily News and UNDP.",
+rp = head("/recognition/", "Testimonials & Recognition | EnerFab Biomass Gasifiers",
+    "Signed letters from the Sri Lanka Sustainable Energy Authority, Heritance Kandalama, Ceymac Rubber, Apollo Marine and Happy Hen on EnerFab biomass gasifiers.",
     extra=crumbs_ld([("Home", "/"), ("Recognition", "/recognition/")])
-) + header() + page_hero("tea-factory-hotel.jpg", [("Recognition", None)], "Recognised by industry, academia and the press",
-    "Independent reports and articles on EnerFab’s work in biomass gasification.") + f"""
+) + header("recognition") + page_hero("kandalama-gasifier.jpg", [("Testimonials", None)], "In other people’s words",
+    "The energy authority, our clients, a university review and the press on EnerFab’s gasifiers.") + f"""
 <section class="sec">
+  <div class="wrap">
+    {authority()}
+  </div>
+</section>
+<section class="sec proof">
+  <div class="wrap">
+    <div class="proof__head"><h2 data-split>The seven plants on that list</h2><p class="proof__sum">The rows add up to 68,840 tonnes of CO₂. The letter rounds its total to 71,000.</p></div>
+    {ledger()}
+  </div>
+</section>
+<section class="sec">
+  <div class="wrap">
+    <div class="head"><h2 data-split>Letters from clients</h2><p class="lede">Signed in 2023 by the people who run the plants.</p></div>
+    {letters()}
+  </div>
+</section>
+<section class="sec sec--line">
   <div class="wrap">
     <figure class="quote">
       <blockquote data-split>“In Sri Lanka, two companies are involved in the design and manufacture of gasifiers. The leading company is EnerFab (Pvt) Ltd., which produces gasifiers for both thermal and electricity generation applications.”</blockquote>
-      <p class="measure muted" data-reveal>The review reported EnerFab gasifiers for electricity from 1 to 250 kWe with overall efficiency of about 30%, and thermal gasifiers in Sri Lanka from 100 to 350 kW with claimed efficiencies of 70 to 80%.</p>
-      <figcaption data-reveal style="margin-top:28px">{pic("dr-sugathapala.jpg", "")}<div><b>Dr. A.G.T. Sugathapala</b><span>Head, Department of Mechanical Engineering, Faculty of Engineering, University of Moratuwa. Tech Monitor, July–August 2007</span></div></figcaption>
+      <p class="measure muted">The review reported EnerFab gasifiers for electricity from 1 to 250 kWe with overall efficiency of about 30%, and thermal gasifiers in Sri Lanka from 100 to 350 kW with claimed efficiencies of 70 to 80%.</p>
+      <figcaption style="margin-top:28px">{pic("dr-sugathapala.jpg", "")}<div><b>Dr. A.G.T. Sugathapala</b><span>Head, Department of Mechanical Engineering, Faculty of Engineering, University of Moratuwa. Tech Monitor, July–August 2007</span></div></figcaption>
     </figure>
-    <p style="margin-top:36px" data-reveal><a class="btn btn--ghost" href="/assets/docs/tech-monitor-2007-biomass-gasification.pdf" target="_blank" rel="noopener">Read the Tech Monitor article (PDF)</a></p>
+    <p style="margin-top:36px"><a class="btn btn--ghost" href="/assets/docs/tech-monitor-2007-biomass-gasification.pdf" target="_blank" rel="noopener">Read the Tech Monitor article (PDF)</a></p>
   </div>
 </section>
 <section class="sec sec--line">
   <div class="wrap">
     <div class="head"><h2 data-split>Press and reports</h2></div>
-    <div class="press" data-reveal>
+    <div class="press">
       <button type="button" class="press__item" data-open="clip"><div class="press__logo">{pic("logo-sunday-times.jpg", "The Sunday Times")}</div><h3>The Sunday Times</h3><p>Article by journalist Quintus Perera on biomass power as an answer to costly fossil fuels.</p><span class="link">View the clipping</span></button>
       <a class="press__item" href="http://archives.dailynews.lk/2007/11/05/bus10.asp" target="_blank" rel="noopener"><div class="press__logo">{pic("tea-factory-hotel.jpg", "Tea Factory Hotel")}</div><h3>Daily News: Tea Factory Hotel</h3><p>The Tea Factory Hotel’s EnerFab biomass gasifier, November 2007.</p><span class="link">Read the article</span></a>
       <a class="press__item" href="/assets/docs/tech-monitor-2007-biomass-gasification.pdf" target="_blank" rel="noopener"><div class="press__logo">{pic("dr-sugathapala.jpg", "")}</div><h3>Tech Monitor review</h3><p>Biomass gasification in Sri Lanka, by Dr. A.G.T. Sugathapala, July–August 2007.</p><span class="link">Read the PDF</span></a>
@@ -1150,18 +1196,18 @@ cp = head("/contact/", "Contact EnerFab | Biomass Gasifier Quotes Sri Lanka",
   <div class="wrap contact-grid">
     <div>
       <h2 data-split>Head office</h2>
-      <ul class="contact-list" data-reveal>
+      <ul class="contact-list">
         <li><b>Address</b><span>No. 115/3, Rampart Road,<br>Sri Jayawardenepura Kotte, Sri Lanka</span></li>
         <li><b>Phone</b><span><a href="tel:{TEL}">Sri Lanka: {PHONE}</a><br><a href="tel:{TEL_CA}">Canada: {PHONE_CA}</a></span></li>
         <li><b>Email</b><span><a href="mailto:{EMAIL}">{EMAIL}</a><br><a href="mailto:{EMAIL_OLD}">{EMAIL_OLD}</a></span></li>
         <li><b>Hours</b><span>Monday to Friday, 9am to 4pm</span></li>
       </ul>
-      <div class="map" data-reveal>
+      <div class="map">
         <iframe title="EnerFab head office on Google Maps" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
           src="https://maps.google.com/maps?q=115%2F3%20Rampart%20Road%2C%20Sri%20Jayawardenepura%20Kotte%2C%20Sri%20Lanka&amp;z=15&amp;output=embed"></iframe>
       </div>
     </div>
-    <form class="form js-inquiry" id="inquiry" action="/api/inquiry" method="post" novalidate data-reveal>
+    <form class="form js-inquiry" id="inquiry" action="/api/inquiry" method="post" novalidate>
       <h2>Make an inquiry today</h2>
       <p class="muted">Tell us what your plant runs on now and what you need. Fields marked * are required.</p>
       <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="f-web">Leave empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
@@ -1177,8 +1223,8 @@ cp = head("/contact/", "Contact EnerFab | Biomass Gasifier Quotes Sri Lanka",
         <select id="f-interest" name="interest"><option value="">Choose a solution</option>{"".join(f"<option>{html.escape(i)}</option>" for i in interests)}</select>
       </div>
       <div class="field"><label for="f-msg">Message *</label><textarea id="f-msg" name="message" required minlength="10" maxlength="3000" placeholder="For example: what fuel your boiler, dryer or generator uses now, and roughly how much."></textarea></div>
-      <div class="cf-turnstile" data-sitekey="{TURNSTILE_SITE_KEY}" data-action="inquiry" data-theme="dark" style="margin-bottom:18px"></div>
-      <button class="btn btn--primary" type="submit">Send inquiry {ARROW}</button>
+      <div class="cf-turnstile" data-sitekey="{TURNSTILE_SITE_KEY}" data-action="inquiry" data-theme="light" style="margin-bottom:18px"></div>
+      <button class="btn btn--primary" type="submit">Send inquiry</button>
       <p class="form__note">Or email <a href="mailto:{EMAIL}">{EMAIL}</a>. Your details are used only to answer your inquiry.</p>
       <div class="form__status" role="status" aria-live="polite"></div>
     </form>
@@ -1218,7 +1264,7 @@ for a in ARTICLES:
   <div class="wrap article">
     <aside class="article__side">
       <p class="article__meta">EnerFab engineering<br>{nice_date(a["date"])}<br>{reading_time(a)} min read</p>
-      <div class="panel takeaways" data-reveal>
+      <div class="panel takeaways">
         <h2>Key points</h2>
         <ul class="checks">{"".join(f"<li>{t}</li>" for t in a["takeaways"])}</ul>
       </div>
@@ -1228,13 +1274,13 @@ for a in ARTICLES:
       <h2>Sources</h2>
       <ul class="sources">{src}</ul>
       <p class="muted note">General engineering guidance. Every plant is different: ask EnerFab’s engineers before you design or buy.</p>
-      <p>Related: {" · ".join(f'<a href="/solutions/{s}/">{DIVS[s]["name"]}</a>' for s in a["divs"])}</p>
+      <p>Related: {", ".join(f'<a href="/solutions/{s}/">{DIVS[s]["name"]}</a>' for s in a["divs"])}</p>
     </article>
   </div>
 </section>
 <section class="sec sec--line">
   <div class="wrap">
-    <div class="head"><h2 data-split>More energy guides</h2><a class="link" href="/insights/" data-reveal>All guides {ARROW}</a></div>
+    <div class="head"><h2 data-split>More energy guides</h2><a class="link" href="/insights/">All guides</a></div>
     {article_cards(others)}
   </div>
 </section>
@@ -1260,7 +1306,7 @@ Disallow: /api/
 Sitemap: {SITE}/sitemap.xml
 """)
 write("site.webmanifest", json.dumps({"name": "EnerFab Green Engineering", "short_name": "EnerFab", "start_url": "/", "display": "standalone",
-      "background_color": "#0c1510", "theme_color": "#0c1510", "icons": [{"src": "/assets/img/enerfab-mark.png", "sizes": "256x256", "type": "image/png"}]}, indent=2) + "\n")
+      "background_color": "#f1f5f2", "theme_color": "#f1f5f2", "icons": [{"src": "/assets/img/enerfab-mark.png", "sizes": "256x256", "type": "image/png"}]}, indent=2) + "\n")
 
 CSP = "; ".join([
     "default-src 'self'",
@@ -1311,6 +1357,9 @@ write("_redirects", """# Old flat URLs from earlier builds -> clean silo URLs
 /videos.html           /videos/            301
 /testimonials.html     /recognition/       301
 /contact.html          /contact/           301
+/projects/kandalama-tea-factory-hotel-gasifiers/  /projects/heritance-kandalama-gasifier/  301
+/projects/cw-mackie-gasifier/  /projects/ceymac-rubber-horana-gasifier/  301
+/projects/poultry-farm-lpg-to-biomass-puttalam/  /projects/happy-hen-switz-lanka-gasifier/  301
 /page1.html            /about/             301
 /page2.html            /solutions/         301
 """)

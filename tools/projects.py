@@ -1,8 +1,8 @@
 """EnerFab project pages: one page per real project.
 
-Every fact here comes from efpl.org (home, page1, page2, testimonials).
-Do not add figures, clients or dates that are not on that site or that
-EnerFab has not confirmed in writing. The "how" sections describe the
+Every fact here comes from efpl.org or from the signed client letters of 2023
+(shown on the site with signatures and private numbers blurred). Do not add
+figures, clients or dates that are in neither. Running times are as of 2023. The "how" sections describe the
 general technology only, not project-specific numbers.
 
 Fields:
@@ -19,44 +19,135 @@ Fields:
 
 EFPL_SOLUTIONS = ("EnerFab (efpl.org): Our solutions", "https://efpl.org/page2.html")
 
+SLSEA = ("Sri Lanka Sustainable Energy Authority letter, 28 April 2023", "/recognition/#letters")
+
+# The seven plants the Sri Lanka Sustainable Energy Authority listed and checked,
+# 28 April 2023: (name, place, start year, fuel replaced, tonnes of CO2 saved, project slug).
+# The rows add up to 68,840 t; the letter prints a rounded total of 71,000, so the
+# site uses the sum of the rows.
+LEDGER = [
+    ("C.W. Mackie rubber", "Horana", 2006, "Diesel", 16000, "ceymac-rubber-horana-gasifier"),
+    ("Tea Factory Hotel", "Nuwara Eliya", 2008, "Diesel", 9000, "tea-factory-hotel-gasifier"),
+    ("Heritance Kandalama", "Dambulla", 2010, "Diesel", 12000, "heritance-kandalama-gasifier"),
+    ("Sandagiri Rubber Mills", "Dompe", 2010, "Diesel", 12000, ""),
+    ("Sanmo TSR Factory", "Kaduwela", 2010, "Diesel", 12000, "sanmo-tsr-rubber-gasifier"),
+    ("Apollo fish meal factory", "Mirigama", 2013, "Diesel", 5840, "apollo-marine-fish-meal-gasifier"),
+    ("Happy Hen eggs", "Madurankuliya", 2018, "LP gas", 2000, "happy-hen-switz-lanka-gasifier"),
+]
+
+# Signed letters. Quotes are verbatim; [square brackets] mark a spelling fix.
+LETTERS = [
+    {"img": "letter-apollo-marine.jpg", "slug": "apollo-marine-fish-meal-gasifier", "org": "Apollo Marine International", "who": "Indika Abeyratne", "role": "Director",
+     "quote": "…during the fuel crisis last year we managed to operate the [gasifier] and run the fish meal plant continuously."},
+    {"img": "letter-heritance-kandalama.jpg", "slug": "heritance-kandalama-gasifier", "org": "Heritance Kandalama", "who": "Ravic Ferdinands", "role": "Chief Engineer",
+     "quote": "The gasifiers have provided us with reliable and cost-effective energy."},
+    {"img": "letter-ceymac-rubber.jpg", "slug": "ceymac-rubber-horana-gasifier", "org": "Ceymac Rubber Co. Ltd", "who": "Sugath Edirisinghe", "role": "General Manager",
+     "quote": "During our 17 years of continuous operation of the gasifier since 2006, the EnerFab team has consistently delivered exceptional support."},
+    {"img": "letter-switz-lanka.jpg", "slug": "happy-hen-switz-lanka-gasifier", "org": "Switz Lanka, Happy Hen eggs", "who": "Zaff Jeevunjee", "role": "CEO",
+     "quote": "Their team has been knowledgeable, efficient, and responsive to our requirements."},
+    {"img": "letter-sanmo-tsr.jpg", "slug": "sanmo-tsr-rubber-gasifier", "org": "Sanmo TSR Factory", "who": "Rasika Imbulana", "role": "Managing Director",
+     "quote": "The WBG 350 Gasifier has been an excellent investment for our organization."},
+    {"img": "letter-bgn-rubber.jpg", "slug": "bgn-rubber-factory-gasifier", "org": "B.G.N. Rubber Factory", "who": "B. G. Nandana", "role": "Proprietor",
+     "quote": "The machine is still in operation, and we use it in a daily basis."},
+]
+AUTHORITY = {"img": "letter-slsea.jpg", "org": "Sri Lanka Sustainable Energy Authority", "who": "H.A. Vimal Nadeera", "role": "Deputy Director General (Supply Side Management)",
+     "quote": "They have been able to supply and install reliable down draft gasifiers that have been instrumental in supporting our sustainable energy goals."}
+
+_DRYER = ("How a dryer moves to wood gas", """<p>The dryer stays. A gasifier beside it turns small pieces of wood into producer gas, and a gas burner takes the place of the oil burner. The hot air going into the dryer does the same job as before.</p>
+<p>Read <a href="/insights/furnace-oil-to-biomass-boiler-conversion/">converting from furnace oil to biomass</a>.</p>""")
+_DRY_GUIDES = ["furnace-oil-to-biomass-boiler-conversion", "gliricidia-fuelwood-sri-lanka"]
+
 PROJECTS = [
     {
-        "slug": "kandalama-tea-factory-hotel-gasifiers",
-        "img": "kandalama-gasifier.jpg", "tag": "Hotels",
-        "name": "Kandalama Hotel and Tea Factory Hotel",
-        "sub": "Aitken Spence Group",
-        "card": "EnerFab gasifiers have operated at both hotels for more than a decade, with EnerFab after-sales service.",
-        "seo": "Hotel Biomass Gasifiers, Kandalama & Tea Factory Hotel | EnerFab",
-        "desc": "EnerFab biomass gasifiers have run at Aitken Spence's Kandalama Hotel and Tea Factory Hotel for more than a decade, backed by EnerFab after-sales service.",
-        "facts": [("Client", "Aitken Spence Group hotels"), ("Sites", "Kandalama Hotel, Tea Factory Hotel"), ("System", "Biomass gasifier"), ("In service", "More than a decade"), ("Support", "EnerFab after-sales service"), ("Press", "Daily News, November 2007")],
-        "body": """<p>Two of Sri Lanka’s best-known hotels in the Aitken Spence group, Kandalama Hotel and the Tea Factory Hotel, run EnerFab biomass gasifiers. Both installations have operated for more than a decade, and EnerFab has provided after-sales service throughout.</p>
-<p>The Tea Factory Hotel installation was covered by the Daily News in November 2007.</p>
-<p>Hotels need steady heat every day of the year. A gasifier lets them make that heat from locally grown biomass instead of imported fuel, with EnerFab supplying spare parts and breakdown maintenance to keep the plant running.</p>""",
-        "how": ("How a gasifier serves a hotel", """<p>A gasifier heats wood with a limited supply of air, so instead of burning it turns the wood into a combustible gas called producer gas. The gas is piped to a burner on the existing heating equipment, where it burns with a clean, controllable flame.</p>
-<p>Because the fuel is wood, the hotel’s heating no longer depends on the price of diesel or furnace oil. Read <a href="/insights/how-biomass-gasification-works/">how biomass gasification works</a> for the full process.</p>"""),
-        "video": [], "gallery": [("tea-factory-hotel.jpg", "Tea Factory Hotel, home to an EnerFab biomass gasifier")],
-        "div": "biomass-gasifiers", "guides": ["how-biomass-gasification-works", "furnace-oil-to-biomass-boiler-conversion"],
-        "sources": [EFPL_SOLUTIONS, ("Daily News, 5 November 2007", "http://archives.dailynews.lk/2007/11/05/bus10.asp")],
+        "slug": "ceymac-rubber-horana-gasifier", "img": "letter-ceymac-rubber.jpg", "tag": "Rubber, since 2006",
+        "name": "Ceymac Rubber, Horana", "sub": "17 years of continuous running, and about 16,000 tonnes of CO₂ saved",
+        "card": "A WBG 250 gasifier at C.W. Mackie’s rubber factory, running continuously since 2006.",
+        "seo": "Ceymac Rubber (C.W. Mackie) Biomass Gasifier, Horana | EnerFab",
+        "desc": "An EnerFab WBG 250 biomass gasifier has run at Ceymac Rubber, a C.W. Mackie subsidiary in Horana, since 2006, saving about 16,000 tonnes of CO2 by 2023.",
+        "facts": [("Client", "Ceymac Rubber Co. Ltd, a subsidiary of C.W. Mackie PLC"), ("Place", "Aramanagolla, Horana"), ("Gasifier", "WBG 250"), ("Running since", "2006"), ("Fuel replaced", "Diesel"), ("CO₂ saved by 2023", "About 16,000 tonnes")],
+        "body": """<p>Ceymac Rubber, a subsidiary of C.W. Mackie PLC, has run an EnerFab WBG 250 gasifier at its Horana factory since 2006. In June 2023 its general manager, Sugath Edirisinghe, confirmed 17 years of continuous operation.</p>
+<p>EnerFab trained the factory’s first operators and spent the early months organising the fuelwood supply chain that still feeds the plant. The team makes regular visits to check that the system runs safely.</p>
+<p>By the factory’s own estimate, the gasifier has avoided about 16,000 tonnes of CO₂. The Sri Lanka Sustainable Energy Authority gives the same figure.</p>""",
+        "how": _DRYER, "video": [], "gallery": [], "div": "biomass-gasifiers", "guides": _DRY_GUIDES, "sources": [SLSEA, EFPL_SOLUTIONS],
     },
     {
-        "slug": "cw-mackie-gasifier",
-        "img": "gasifier-collage.jpg", "tag": "Industry",
-        "name": "CW Mackie", "sub": "Industrial gasifier",
-        "card": "One of several establishments that have operated EnerFab gasifiers for more than a decade.",
-        "seo": "CW Mackie Biomass Gasifier, Sri Lanka | EnerFab Projects",
-        "desc": "CW Mackie is one of the Sri Lankan establishments that have operated an EnerFab biomass gasifier for more than a decade, with EnerFab after-sales service.",
-        "facts": [("Client", "CW Mackie"), ("Sector", "Industry"), ("System", "Biomass gasifier"), ("In service", "More than a decade"), ("Support", "EnerFab after-sales service")],
-        "body": """<p>CW Mackie is one of several establishments, alongside the Kandalama Hotel and the Tea Factory Hotel, that have operated EnerFab gasifiers for more than a decade.</p>
-<p>EnerFab has supplied gasifiers since 2005 and has provided after-sales service ever since: spare parts, breakdown maintenance and, where clients want it, management contracts to operate the plant.</p>""",
-        "how": ("Why gasifiers last", """<p>A gasifier has few moving parts. Wood is fed into a reactor, turned into producer gas, cleaned and sent to a burner or engine. With regular maintenance and dry, well-sized fuel, a plant can run for many years. EnerFab also supplies the fuelwood, so the plant has a steady supply.</p>
-<p>See <a href="/insights/how-biomass-gasification-works/">how biomass gasification works</a> and <a href="/insights/gliricidia-fuelwood-sri-lanka/">Gliricidia fuelwood in Sri Lanka</a>.</p>"""),
-        "video": [("tKnqCnPaES8", "EnerFab WBG 10 biomass gasifier")], "gallery": [],
-        "div": "biomass-gasifiers", "guides": ["how-biomass-gasification-works", "gliricidia-fuelwood-sri-lanka"],
-        "sources": [EFPL_SOLUTIONS],
+        "slug": "heritance-kandalama-gasifier", "img": "kandalama-gasifier.jpg", "tag": "Hotel, since 2010",
+        "name": "Heritance Kandalama", "sub": "A hotel running on wood gas since 2010",
+        "card": "A WBG 250 gasifier at the Aitken Spence hotel in Dambulla, running since 2010.",
+        "seo": "Heritance Kandalama Hotel Biomass Gasifier | EnerFab",
+        "desc": "An EnerFab WBG 250 biomass gasifier has run at Heritance Kandalama, Dambulla, since 2010, replacing diesel and saving about 12,000 tonnes of CO2 by 2023.",
+        "facts": [("Client", "Heritance Kandalama, Aitken Spence Hotels"), ("Place", "Dambulla"), ("Gasifier", "WBG 250"), ("Running since", "2010"), ("Fuel replaced", "Diesel"), ("CO₂ saved by 2023", "About 12,000 tonnes")],
+        "body": """<p>EnerFab installed and commissioned a WBG 250 gasifier at Heritance Kandalama in 2010. In June 2023 the hotel’s chief engineer, Ravic Ferdinands, confirmed that it had been running continuously ever since.</p>
+<p>The letter calls the gasifier an excellent investment whose benefits the hotel had reaped for 13 years. The Sri Lanka Sustainable Energy Authority puts the saving at about 12,000 tonnes of CO₂ over that time.</p>""",
+        "how": ("How a gasifier serves a hotel", """<p>The gasifier heats wood with a limited supply of air, so instead of burning away it gives off a combustible gas. That gas is piped to a burner on the hotel’s heating equipment, in place of diesel.</p>
+<p>Read <a href="/insights/how-biomass-gasification-works/">how biomass gasification works</a>.</p>"""),
+        "video": [], "gallery": [], "div": "biomass-gasifiers", "guides": ["how-biomass-gasification-works", "furnace-oil-to-biomass-boiler-conversion"], "sources": [SLSEA, EFPL_SOLUTIONS],
+    },
+    {
+        "slug": "apollo-marine-fish-meal-gasifier", "img": "letter-apollo-marine.jpg", "tag": "Fish meal, since 2013",
+        "name": "Apollo Marine International", "sub": "The plant that kept running through the fuel crisis",
+        "card": "A WBG 160 gasifier on a fish meal dryer. It kept the factory working through the 2022 fuel crisis.",
+        "seo": "Apollo Marine Fish Meal Dryer Biomass Gasifier | EnerFab",
+        "desc": "Apollo Marine has dried fish meal with an EnerFab WBG 160 biomass gasifier instead of diesel since 2013, and kept running through Sri Lanka's 2022 fuel crisis.",
+        "facts": [("Client", "Apollo Marine International (Pvt) Ltd"), ("Head office", "Wathupitiwala EPZ, Nittambuwa"), ("Gasifier", "WBG 160"), ("Running since", "2013"), ("Fuel replaced", "Diesel"), ("CO₂ saved by 2023", "5,840 tonnes (SLSEA)"), ("Fuelwood", "Gliricidia and cinnamon")],
+        "body": """<p>Apollo Marine International has used an EnerFab WBG 160 gasifier in place of diesel on its fish meal dryer since 2013.</p>
+<p>When diesel ran short across Sri Lanka in 2022, the factory did not have to wait for it. Director Indika Abeyratne wrote that they managed to operate the gasifier and run the fish meal plant continuously.</p>
+<p>EnerFab also connected the factory with suppliers of sustainably harvested Gliricidia and cinnamon wood, and visits to advise on maintenance. In October 2023 the company said it was discussing a second system to increase the factory’s capacity.</p>""",
+        "how": _DRYER, "video": [], "gallery": [], "div": "biomass-gasifiers", "guides": _DRY_GUIDES, "sources": [SLSEA],
+    },
+    {
+        "slug": "sanmo-tsr-rubber-gasifier", "img": "letter-sanmo-tsr.jpg", "tag": "Rubber, since 2010",
+        "name": "Sanmo TSR Factory", "sub": "A rubber dryer switched from furnace oil to wood gas",
+        "card": "A WBG 350 gasifier on a rubber dryer that used to burn furnace oil, running since 2010.",
+        "seo": "Sanmo TSR Rubber Dryer, Furnace Oil to Biomass | EnerFab",
+        "desc": "Sanmo TSR Factory switched its rubber dryer from furnace oil to an EnerFab WBG 350 biomass gasifier in 2010, saving about 12,000 tonnes of CO2 by 2023.",
+        "facts": [("Client", "Sanmo TSR Factory"), ("Place", "Dehigahahena, Dompe"), ("Gasifier", "WBG 350"), ("Running since", "2010"), ("Fuel replaced", "Furnace oil"), ("CO₂ saved by 2023", "About 12,000 tonnes")],
+        "body": """<p>Sanmo makes technically specified rubber (TSR). EnerFab proposed switching the factory’s dryer away from furnace oil, and installed a WBG 350 gasifier in 2010.</p>
+<p>In May 2023 managing director Rasika Imbulana confirmed it had run continuously for 13 years, and called it an excellent investment for the factory.</p>""",
+        "how": _DRYER, "video": [], "gallery": [], "div": "biomass-gasifiers", "guides": _DRY_GUIDES, "sources": [SLSEA],
+    },
+    {
+        "slug": "bgn-rubber-factory-gasifier", "img": "letter-bgn-rubber.jpg", "tag": "Rubber, since 2010",
+        "name": "B.G.N. Rubber Factory", "sub": "Furnace oil out, Gliricidia and cinnamon wood in",
+        "card": "A WBG 250 gasifier in Padukka, used every day since 2010 on locally grown wood.",
+        "seo": "B.G.N. Rubber Factory Biomass Gasifier, Padukka | EnerFab",
+        "desc": "B.G.N. Rubber Factory in Padukka stopped using furnace oil for its dryer with an EnerFab WBG 250 gasifier, in daily use since 2010 on Gliricidia and cinnamon wood.",
+        "facts": [("Client", "B.G.N. Rubber Factory"), ("Place", "Miriyagalla, Padukka"), ("Gasifier", "WBG 250"), ("Running since", "2010"), ("Fuel replaced", "Furnace oil"), ("Fuelwood", "Gliricidia and cinnamon")],
+        "body": """<p>B.G.N. Rubber Factory has run an EnerFab WBG 250 gasifier since 2010. It burns locally grown Gliricidia sepium and cinnamon wood, and the factory no longer uses furnace oil for its dryer.</p>
+<p>In June 2023 the proprietor, B. G. Nandana, wrote that the machine was still in daily use after 13 years, that the factory had adapted it over time to suit its own process, and that it had brought good profits over the years.</p>""",
+        "how": _DRYER, "video": [], "gallery": [], "div": "biomass-gasifiers", "guides": _DRY_GUIDES, "sources": [("B.G.N. Rubber Factory letter, 17 June 2023", "/recognition/#letters")],
+    },
+    {
+        "slug": "happy-hen-switz-lanka-gasifier", "img": "letter-switz-lanka.jpg", "tag": "Poultry, since 2018",
+        "name": "Happy Hen, Switz Lanka", "sub": "An egg farm off LP gas, with EnerFab running the plant",
+        "card": "A WBG 160 gasifier replaced LP gas at the Happy Hen egg farm in 2018. EnerFab operates and maintains it.",
+        "seo": "Happy Hen Egg Farm, LPG to Biomass Gasifier | EnerFab",
+        "desc": "Switz Lanka's Happy Hen egg farm in Madurankuliya replaced LP gas with an EnerFab WBG 160 biomass gasifier in 2018. EnerFab has operated and maintained it since 2021.",
+        "facts": [("Client", "Switz Lanka (Pvt) Ltd"), ("Place", "Madurankuliya, Puttalam district"), ("Gasifier", "WBG 160"), ("Running since", "2018"), ("Fuel replaced", "LP gas"), ("CO₂ saved by 2023", "About 2,000 tonnes"), ("Operation", "EnerFab, under an O&M agreement since 2021")],
+        "body": """<p>Switz Lanka, the company behind Happy Hen eggs, has used an EnerFab WBG 160 gasifier at its farm since 2018 in place of LP gas.</p>
+<p>In 2021 it signed an operation and maintenance agreement, so EnerFab now runs the plant and sends regular reports on its performance.</p>
+<p>CEO Zaff Jeevunjee reported lower energy costs and about 2,000 tonnes of CO₂ saved by June 2023, and recommended EnerFab to other organisations.</p>""",
+        "how": ("What an O&M agreement covers", """<p>Not every business wants to run an energy plant. Under an operation and maintenance agreement, EnerFab’s team operates the gasifier, looks after it and reports on how it is doing, and the client simply uses the heat.</p>
+<p>See <a href="/solutions/biomass-gasifiers/">what EnerFab provides with a gasifier</a>.</p>"""),
+        "video": [], "gallery": [], "div": "biomass-gasifiers", "guides": ["how-biomass-gasification-works", "gliricidia-fuelwood-sri-lanka"], "sources": [SLSEA, EFPL_SOLUTIONS],
+    },
+    {
+        "slug": "tea-factory-hotel-gasifier", "img": "tea-factory-hotel.jpg", "tag": "Hotel, since 2008",
+        "name": "Tea Factory Hotel", "sub": "Hill-country hotel heating, without the diesel",
+        "card": "A gasifier at the Aitken Spence hotel in Nuwara Eliya, saving about 9,000 tonnes of CO₂ by 2023.",
+        "seo": "Tea Factory Hotel Biomass Gasifier, Nuwara Eliya | EnerFab",
+        "desc": "An EnerFab biomass gasifier replaced diesel at the Aitken Spence Tea Factory Hotel in Nuwara Eliya, saving about 9,000 tonnes of CO2 over 15 years to 2023.",
+        "facts": [("Client", "The Tea Factory Hotel, Aitken Spence Group"), ("Place", "Nuwara Eliya"), ("Running since", "2008"), ("Fuel replaced", "Diesel"), ("CO₂ saved by 2023", "About 9,000 tonnes"), ("Press", "Daily News, November 2007")],
+        "body": """<p>The Tea Factory Hotel, part of the Aitken Spence group, replaced diesel with an EnerFab biomass gasifier. The Daily News reported on the installation in November 2007.</p>
+<p>The Sri Lanka Sustainable Energy Authority lists it as running from 2008, with 15 years of service and about 9,000 tonnes of CO₂ saved by April 2023.</p>""",
+        "how": ("Why wood suits a hotel", """<p>A hotel needs heat every day of the year. A gasifier makes it from locally grown wood, so the cost of that heat no longer follows the price of imported diesel.</p>
+<p>Read <a href="/insights/how-biomass-gasification-works/">how biomass gasification works</a>.</p>"""),
+        "video": [], "gallery": [], "div": "biomass-gasifiers", "guides": ["how-biomass-gasification-works", "furnace-oil-to-biomass-boiler-conversion"],
+        "sources": [SLSEA, ("Daily News, 5 November 2007", "http://archives.dailynews.lk/2007/11/05/bus10.asp")],
     },
     {
         "slug": "rubber-dryer-diesel-to-producer-gas",
-        "img": "producer-gas-flame.jpg", "tag": "Thermal · since 2006",
+        "img": "producer-gas-flame.jpg", "tag": "Thermal, since 2006",
         "name": "Rubber processing plant dryer", "sub": "50 litres of diesel an hour replaced",
         "card": "A dryer that burned 50 litres of diesel an hour, switched to an EnerFab gasifier in 2006 and still running.",
         "seo": "Diesel Dryer to Biomass Gasifier, Rubber Plant | EnerFab",
@@ -73,7 +164,7 @@ PROJECTS = [
     },
     {
         "slug": "200kw-gasifier-generator-wood-processing",
-        "img": "commissioning-250kw-gasifier.jpg", "tag": "Electrical · 2017",
+        "img": "commissioning-250kw-gasifier.jpg", "tag": "Electrical, 2017",
         "name": "Wood processing plant", "sub": "200 kW gasifier generator",
         "card": "200 kW of electricity from the factory’s own waste wood, with a further 400 kW of heat available.",
         "seo": "200 kW Biomass Gasifier Generator, Sri Lanka | EnerFab",
@@ -89,24 +180,8 @@ PROJECTS = [
         "sources": [EFPL_SOLUTIONS],
     },
     {
-        "slug": "poultry-farm-lpg-to-biomass-puttalam",
-        "img": "gasifier-installation.jpg", "tag": "Thermal · 2018",
-        "name": "Poultry farm, Puttalam", "sub": "LPG to biomass",
-        "card": "In July 2018 EnerFab undertook a gasification plant to replace LPG at a poultry farm in Puttalam.",
-        "seo": "LPG to Biomass Gasifier, Poultry Farm Puttalam | EnerFab",
-        "desc": "In July 2018 EnerFab undertook to install a biomass gasification plant replacing LPG heating at a poultry farm in Puttalam, Sri Lanka.",
-        "facts": [("Sector", "Poultry farming"), ("Location", "Puttalam district"), ("Fuel replaced", "LPG"), ("New fuel", "Producer gas from biomass"), ("Started", "July 2018")],
-        "body": """<p>In July 2018 EnerFab undertook to install a biomass gasification plant at a poultry farm in Puttalam, replacing the LPG the farm used for heating.</p>
-<p>Puttalam is also home to EnerFab’s model fuelwood plantation at Nawagaththegama, so the farm sits close to a source of sustainably grown fuelwood.</p>""",
-        "how": ("Replacing LPG with producer gas", """<p>Producer gas burns in a gas burner much like LPG, but it is made on site from wood instead of being bought in cylinders or bulk tanks. The farm’s heat supply then depends on locally grown biomass rather than imported gas.</p>
-<p>See <a href="/insights/how-biomass-gasification-works/">how biomass gasification works</a> and <a href="/insights/gliricidia-fuelwood-sri-lanka/">Gliricidia fuelwood</a>.</p>"""),
-        "video": [], "gallery": [],
-        "div": "biomass-gasifiers", "guides": ["how-biomass-gasification-works", "gliricidia-fuelwood-sri-lanka"],
-        "sources": [EFPL_SOLUTIONS],
-    },
-    {
         "slug": "nawagaththegama-fuelwood-plantation",
-        "img": "plantation-hills.jpg", "tag": "Plantation · 2008",
+        "img": "plantation-hills.jpg", "tag": "Plantation, 2008",
         "name": "Nawagaththegama energy plantation", "sub": "40,000 plants on former scrubland",
         "card": "A model fuelwood plantation planted on scrubland in the Maha season of 2008, now mature.",
         "seo": "Nawagaththegama Fuelwood Energy Plantation, Puttalam | EnerFab",
@@ -124,7 +199,7 @@ PROJECTS = [
     },
     {
         "slug": "aitken-spence-power-mini-hydro",
-        "img": "hydro-generators.jpg", "tag": "Hydro · 2009",
+        "img": "hydro-generators.jpg", "tag": "Hydro, 2009",
         "name": "Aitken Spence Power mini-hydro", "sub": "GUGLER turbines",
         "card": "EnerFab was assigned the installation of the GUGLER machinery and local technical support.",
         "seo": "Aitken Spence Power Mini-Hydro, GUGLER Turbines | EnerFab",
@@ -140,7 +215,7 @@ PROJECTS = [
     },
     {
         "slug": "kirkoswald-hydropower-francis-turbines",
-        "img": "hydro-battalgalla.jpg", "tag": "Hydro · 2010",
+        "img": "hydro-battalgalla.jpg", "tag": "Hydro, 2010",
         "name": "Kirkoswald hydropower project", "sub": "3 Francis turbines, 4.5 MW",
         "card": "A turnkey GUGLER contract for three Francis turbines, 4.5 MW in total, including all electromechanical equipment.",
         "seo": "Kirkoswald Hydropower, 4.5 MW Francis Turbines | EnerFab",
