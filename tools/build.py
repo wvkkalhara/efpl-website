@@ -14,6 +14,7 @@ and to make WebP copies of new photos.
 import base64, hashlib, html, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from articles import ARTICLES
+from html.parser import HTMLParser
 from projects import PROJECTS, LEDGER, LETTERS, AUTHORITY
 from datetime import date
 from PIL import Image
@@ -28,6 +29,9 @@ EMAIL, EMAIL_OLD = "info@enerfab.lk", "info@efpl.org"
 # Cloudflare Turnstile site key. This default is Cloudflare's public TEST key
 # (always passes). Replace it with your real site key before launch.
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "1x00000000000000000000AA")
+# Until the real key is here the server cannot accept messages, so the form
+# opens the visitor's email app with everything filled in instead.
+FORM_LIVE = not TURNSTILE_SITE_KEY.startswith(("1x", "2x", "3x"))
 TODAY = date.today().isoformat()
 
 # ---------------------------------------------------------------- assets
@@ -147,8 +151,9 @@ def service_ld(d, desc):
                "areaServed": {"@type": "Country", "name": "Sri Lanka"}, "image": f"{SITE}/assets/img/{d['img']}"})
 
 # ---------------------------------------------------------------- inline scripts (hashed into the CSP)
-MOTION_JS = "if(!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('motion');setTimeout(function(){if(!window.gsap)document.documentElement.classList.remove('motion')},4000)"
+MOTION_JS = "if(matchMedia('(min-width:761px) and (prefers-reduced-motion:no-preference)').matches)document.documentElement.classList.add('motion');setTimeout(function(){if(!window.gsap)document.documentElement.classList.remove('motion')},4000)"
 IMPORTMAP = json.dumps({"imports": {"three": "/js/vendor/three.module.min.js", "three/addons/": "/js/vendor/three-addons/"}}, separators=(",", ":"))
+SPECULATION = json.dumps({"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/api/*"}}, {"not": {"href_matches": "/assets/*"}}]}, "eagerness": "moderate"}]}, separators=(",", ":"))
 def sha(s): return "'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'"
 
 # ---------------------------------------------------------------- page shell
@@ -156,7 +161,7 @@ def head(path, title, desc, extra="", three=False, image="og-image.jpg", noindex
     url = SITE + path
     t = html.escape(title, quote=True); d = html.escape(desc, quote=True)
     pre = f'\n<link rel="preload" as="image" href="{preload}" type="image/webp">' if preload else ""
-    three_tags = (f'\n<script type="importmap">{IMPORTMAP}</script>\n<link rel="modulepreload" href="/js/vendor/three.module.min.js">') if three else ""
+    three_tags = (f'\n<script type="importmap">{IMPORTMAP}</script>\n<link rel="modulepreload" href="/js/vendor/three.module.min.js" media="(min-width: 761px)">\n<meta name="plant3d" content="/js/plant3d.js?v=' + V["js/plant3d.js"] + '">') if three else ""
     robots = "noindex, follow" if noindex else "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
     return f"""<!doctype html>
 <html lang="en-LK" class="motion-pending">
@@ -192,15 +197,11 @@ def head(path, title, desc, extra="", three=False, image="og-image.jpg", noindex
 <link rel="icon" type="image/png" sizes="96x96" href="/assets/img/favicon.png">
 <link rel="apple-touch-icon" href="/assets/img/enerfab-mark.png">
 <link rel="manifest" href="/site.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap">
+<link rel="alternate" type="text/markdown" href="{path}index.md">
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/archivo.woff2" crossorigin>
 <link rel="stylesheet" href="/css/style.css?v={V['css/style.css']}">{pre}
 <script>{MOTION_JS}</script>{three_tags}
-<script src="/js/vendor/gsap.min.js" defer></script>
-<script src="/js/vendor/ScrollTrigger.min.js" defer></script>
-<script src="/js/vendor/SplitText.min.js" defer></script>
-<script src="/js/vendor/lenis.min.js" defer></script>
+<script type="speculationrules">{SPECULATION}</script>
 <script src="/js/main.js?v={V['js/main.js']}" defer></script>
 {ld(ORG)}
 {extra}
@@ -216,8 +217,8 @@ def tabbar(active):
     tabs = [("/", "Home", active == "home", '<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'),
             ("/solutions/", "Solutions", active in DIVS or active == "solutions", '<path d="M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3 2-4 .3 1.500 1 2 1.600 2.200C10.500 8 11 5 12 3z"/>'),
             ("/projects/", "Projects", active == "projects", '<path d="M3 20h18M5 20V9l5 3V9l5 3V4h4v16"/>')]
-    links = "".join(f'<a href="{u}"{" aria-current=" + chr(34) + "page" + chr(34) if on else ""}>{icon(d)}<span>{n}</span></a>' for u, n, on, d in tabs)
-    return f"""<div class="tabbar">{links}<a href="tel:{TEL}">{icon('<path d="M6 3h3l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>')}<span>Call</span></a><button type="button" data-menu aria-controls="nav" aria-expanded="false">{icon('<path d="M4 7h16M4 12h16M4 17h10"/>')}<span>Menu</span></button></div>"""
+    links = "".join(f'<a href="{u}"{" aria-current=" + chr(34) + "page" + chr(34) if on else ""}>{"<i></i>" if on else ""}{icon(d)}<span>{n}</span></a>' for u, n, on, d in tabs)
+    return f"""<nav class="tabbar" aria-label="Quick links">{links}<a href="tel:{TEL}">{icon('<path d="M6 3h3l2 5-2.500 1.500a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>')}<span>Call</span></a><button type="button" data-menu aria-controls="nav" aria-expanded="false">{icon('<path d="M4 7h16M4 12h16M4 17h10"/>')}<span>Menu</span></button></nav>"""
 
 def ledger():
     """Seven plants as bars on one time axis, 2005 to April 2023. Data: SLSEA letter."""
@@ -244,7 +245,7 @@ def letter_dialog(l, i):
 def letters():
     """The signed client letters, shown as the documents they are."""
     cards = "".join(f"""<figure class="letter">
-        <button type="button" class="letter__paper" data-open="letter-{i}" aria-label="Read the letter from {html.escape(l["org"], quote=True)}">{pic(l["img"], "", sizes="(max-width: 760px) 80vw, 400px")}<span>Read the letter</span></button>
+        <a class="letter__paper" href="/assets/img/{l["img"]}" data-open="letter-{i}" aria-label="Read the letter from {html.escape(l["org"], quote=True)}">{pic(l["img"], "", sizes="(max-width: 760px) 80vw, 400px")}<span>Read the letter</span></a>
         <blockquote>“{l["quote"]}”</blockquote>
         <figcaption><b>{l["who"]}</b>{l["role"]}, <a href="/projects/{l["slug"]}/">{l["org"]}</a></figcaption>
       </figure>""" for i, l in enumerate(LETTERS))
@@ -253,7 +254,7 @@ def letters():
 def authority():
     l = AUTHORITY
     return f"""<figure class="authority">
-      <button type="button" class="letter__paper" data-open="letter-slsea" aria-label="Read the Sustainable Energy Authority letter">{pic(l["img"], "", sizes="(max-width: 760px) 100vw, 420px")}<span>Read the letter</span></button>
+      <a class="letter__paper" href="/assets/img/{l["img"]}" data-open="letter-slsea" aria-label="Read the Sustainable Energy Authority letter">{pic(l["img"], "", sizes="(max-width: 760px) 100vw, 420px")}<span>Read the letter</span></a>
       <div><blockquote>“{l["quote"]}”</blockquote>
       <figcaption><b>{l["who"]}</b>{l["role"]}, {l["org"]}</figcaption></div>
     </figure>{letter_dialog(l, "letter-slsea")}"""
@@ -342,12 +343,11 @@ def footer(three=False):
     </div>
   </div>
 </footer>
-{'<script type="module" src="/js/plant3d.js?v=' + V['js/plant3d.js'] + '"></script>' if three else ''}
 </body>
 </html>
 """
 
-def page_hero(img, crumbs, h1, p):
+def page_hero(img, crumbs, h1, p, vt=""):
     cr = '<li><a href="/">Home</a></li>' + "".join(
         (f'<li><a href="{u}">{n}</a></li>' if u else f'<li aria-current="page">{n}</li>') for n, u in crumbs)
     paper = " page-hero--paper" if img.startswith("letter-") else ""
@@ -357,7 +357,7 @@ def page_hero(img, crumbs, h1, p):
     <h1>{h1}</h1>
     <p>{p}</p>
   </div>
-  <div class="page-hero__pic">{pic(img, "", lazy=False, sizes="(max-width: 760px) 100vw, 50vw", priority=True)}</div>
+  <div class="page-hero__pic"{vt and f' style="view-transition-name:{vt}"'}>{pic(img, "", lazy=False, sizes="(max-width: 760px) 100vw, 50vw", priority=True)}</div>
 </section>
 """
 
@@ -365,7 +365,7 @@ def video(yt, title, label=None):
     t = html.escape(title, quote=True)
     return f"""<div class="video" data-yt="{yt}" data-title="{t}">
   <img src="https://i.ytimg.com/vi/{yt}/hqdefault.jpg" alt="" loading="lazy" decoding="async" width="480" height="360">
-  <button type="button" aria-label="Play video: {t}"><span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></span></button>
+  <a class="play" href="https://www.youtube.com/watch?v={yt}" target="_blank" rel="noopener" aria-label="Play video: {t}"><span><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg></span></a>
   <div class="video__label">{label or title}</div>
 </div>"""
 
@@ -397,8 +397,62 @@ def write(rel, content):
         f.write(content)
 
 PAGES = []  # (path, priority) for the sitemap
+INFO = {}   # path -> (title, description, markdown)
+LASTMOD_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lastmod.json")
+LASTMOD = json.load(open(LASTMOD_FILE)) if os.path.exists(LASTMOD_FILE) else {}
+
+class Markdown(HTMLParser):
+    """Main content of a page as plain Markdown (no menus, forms or pop-ups)."""
+    SKIP = {"nav", "dialog", "svg", "script", "style", "form", "iframe", "button"}
+    VOID = {"img", "br", "input", "source", "hr", "link", "meta", "wbr"}
+    def __init__(self):
+        super().__init__(); self.out = []; self.skip = 0; self.href = []; self.cells = None; self.head = False
+    def handle_starttag(self, t, a):
+        a = dict(a)
+        if self.skip or t in self.SKIP or a.get("aria-hidden") == "true":
+            if t not in self.VOID: self.skip += 1
+            return
+        if t in ("h1", "h2", "h3", "h4"): self.out.append("\n\n" + "#" * int(t[1]) + " ")
+        elif t in ("p", "div", "section", "figure", "figcaption", "ul", "ol", "dl", "table", "article"): self.out.append("\n\n")
+        elif t == "blockquote": self.out.append("\n\n> ")
+        elif t == "li": self.out.append("\n- ")
+        elif t == "dt": self.out.append("\n- ")
+        elif t == "dd": self.out.append(": ")
+        elif t == "summary": self.out.append("\n\n### ")
+        elif t == "br": self.out.append(" ")
+        elif t == "tr": self.cells = 0
+        elif t in ("td", "th"): self.out.append("\n| " if self.cells == 0 else " | "); self.cells += 1
+        elif t == "span": self.out.append(" ")
+        elif t == "a": self.href.append((a.get("href", ""), len(self.out)))
+    def handle_endtag(self, t):
+        if self.skip:
+            if t not in self.VOID: self.skip -= 1
+            return
+        if t == "a" and self.href:
+            u, i = self.href.pop(); txt = " ".join("".join(self.out[i:]).replace("#", "").split()); del self.out[i:]
+            if txt: self.out.append(f" [{txt}]({SITE + u if u.startswith('/') else u}) ")
+        elif t in ("h1", "h2", "h3", "summary"): self.out.append("\n\n")
+        elif t == "b": self.out.append(" ")
+        elif t == "tr":
+            self.out.append(" |")
+            if not self.head: self.out.append("\n|" + " --- |" * (self.cells or 1)); self.head = True
+        elif t == "table": self.head = False; self.out.append("\n\n")
+    def handle_data(self, d):
+        if not self.skip: self.out.append(re.sub(r"\s+", " ", d))
+    def text(self):
+        t = "".join(self.out)
+        t = "\n".join(re.sub(r" {2,}", " ", l).strip() for l in t.split("\n"))
+        t = re.sub(r" ([.,;:])(?=\s|$)", r"\1", t)
+        return re.sub(r"\n{3,}", "\n\n", t).strip() + "\n"
+
 def page(path, rel, content, priority):
     write(rel, content); PAGES.append((path, priority))
+    md = Markdown(); md.feed(content[content.index('<main id="main">'):content.index("</main>")]); body = md.text()
+    title = html.unescape(re.search(r"<title>(.*?)</title>", content)[1]); desc = html.unescape(re.search(r'name="description" content="(.*?)"', content)[1])
+    INFO[path] = (title, desc, body)
+    write(path.strip("/") + "/index.md" if path != "/" else "index.md", f"---\ntitle: {json.dumps(title, ensure_ascii=False)}\nurl: {SITE}{path}\ndescription: {json.dumps(desc, ensure_ascii=False)}\npublisher: EnerFab (Pvt) Ltd\n---\n\n{body}")
+    h = hashlib.md5((title + desc + body).encode()).hexdigest()[:10]   # lastmod moves only when the words change
+    if LASTMOD.get(path, [""])[0] != h: LASTMOD[path] = [h, TODAY]
 
 def related(slugs):
     return '<div class="grid-3">' + "".join(
@@ -435,11 +489,10 @@ home = head("/", "Biomass Gasifiers Sri Lanka | Furnace Oil to Biomass | EnerFab
 ) + header("home") + f"""
 <section class="tour" aria-label="Inside an EnerFab gasifier plant">
   <div class="tour__stage" data-plant3d data-tour>
-    <picture class="tour__poster"><source media="(max-width: 760px)" srcset="/assets/img/plant-still-phone.webp"><img src="/assets/img/plant-still.webp" alt="" width="1600" height="956" fetchpriority="high"></picture>
+    <picture class="tour__poster"><source media="(max-width: 760px)" srcset="/assets/img/plant-still-tall.webp"><img src="/assets/img/plant-still.webp" alt="" width="1600" height="956" fetchpriority="high"></picture>
   </div>
-  <div class="tour__steps" tabindex="0" role="group" aria-label="Steps through the plant">
+  <div class="tour__steps">
 {steps_html}  </div>
-  <div class="tour__dots" aria-hidden="true">{"".join(f'<i{" class=" + chr(34) + "is-on" + chr(34) if i == 0 else ""}></i>' for i in range(len(tour_steps) + 1))}<span>Swipe through the plant</span></div>
 </section>
 
 <section class="sec proof">
@@ -926,7 +979,7 @@ proj = head("/projects/", "Biomass Gasifier Projects Sri Lanka | Case Studies | 
 <section class="sec">
   <div class="wrap">
     <ul class="plist">
-{"".join(f'''      <li><a href="/projects/{pr["slug"]}/"><span class="plist__pic{' is-paper' if pr["img"].startswith("letter-") else ''}">{pic(pr["img"], "", sizes="(max-width: 760px) 100vw, 50vw")}</span><span class="plist__tag">{pr["tag"]}</span><h2>{pr["name"]}</h2><p>{pr["card"]}</p></a></li>
+{"".join(f'''      <li><a href="/projects/{pr["slug"]}/"><span class="plist__pic{' is-paper' if pr["img"].startswith("letter-") else ''}" style="view-transition-name:p-{pr["slug"]}">{pic(pr["img"], "", sizes="(max-width: 760px) 100vw, 50vw")}</span><span class="plist__tag">{pr["tag"]}</span><h2>{pr["name"]}</h2><p>{pr["card"]}</p></a></li>
 ''' for pr in PROJECTS)}    </ul>
   </div>
 </section>
@@ -961,10 +1014,10 @@ for n, pr in enumerate(PROJECTS):
     guides = [a for a in ARTICLES if a["slug"] in pr["guides"]]
     others = [PROJECTS[(n + k) % len(PROJECTS)] for k in (1, 2, 3)]
     h, how = pr["how"]
-    quote = "".join(f"""<figure class="letter letter--wide"><button type="button" class="letter__paper" data-open="the-letter" aria-label="Read the signed letter">{pic(l["img"], "", sizes="(max-width: 760px) 100vw, 320px")}<span>Read the letter</span></button><div><blockquote>“{l["quote"]}”</blockquote><figcaption><b>{l["who"]}</b>{l["role"]}, {l["org"]}</figcaption></div></figure>{letter_dialog(l, "the-letter")}""" for l in LETTERS if l["slug"] == pr["slug"])
+    quote = "".join(f"""<figure class="letter letter--wide"><a class="letter__paper" href="/assets/img/{l["img"]}" data-open="the-letter" aria-label="Read the signed letter">{pic(l["img"], "", sizes="(max-width: 760px) 100vw, 320px")}<span>Read the letter</span></a><div><blockquote>“{l["quote"]}”</blockquote><figcaption><b>{l["who"]}</b>{l["role"]}, {l["org"]}</figcaption></div></figure>{letter_dialog(l, "the-letter")}""" for l in LETTERS if l["slug"] == pr["slug"])
     content = head(f"/projects/{pr['slug']}/", pr["seo"], pr["desc"], image="og-image.jpg" if pr["img"].startswith("letter-") else pr["img"],
         extra=crumbs_ld([("Home", "/"), ("Projects", "/projects/"), (pr["name"], f"/projects/{pr['slug']}/")]) + pr_ld
-    ) + header("projects") + page_hero(pr["img"], [("Projects", "/projects/"), (pr["name"], None)], pr["name"], pr["sub"]) + f"""
+    ) + header("projects") + page_hero(pr["img"], [("Projects", "/projects/"), (pr["name"], None)], pr["name"], pr["sub"], vt="p-" + pr["slug"]) + f"""
 <section class="sec">
   <div class="wrap article">
     <aside class="article__side">
@@ -1189,7 +1242,7 @@ interests = [d["name"] for d in DIV] + ["Wood Grab EWG 1", "Wood Chopper DM500",
 cp = head("/contact/", "Contact EnerFab | Biomass Gasifier Quotes Sri Lanka",
     f"Request a quote for a biomass gasifier, fuelwood supply, mini-hydro, steel fabrication, cranes or an energy audit. Call {PHONE} or email {EMAIL}. Kotte, Sri Lanka.",
     extra=crumbs_ld([("Home", "/"), ("Contact", "/contact/")]) + ld({"@context": "https://schema.org", "@type": "ContactPage", "url": SITE + "/contact/", "about": {"@id": ORG_ID}})
-    + '\n<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>'
+    + ('\n<script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>' if FORM_LIVE else "")
 ) + header("contact") + page_hero("gliricidia-leaves.jpg", [("Contact", None)], "Let’s talk about your energy",
     "Fill out the form and we will be in touch to discuss your requirements.") + f"""
 <section class="sec">
@@ -1207,7 +1260,7 @@ cp = head("/contact/", "Contact EnerFab | Biomass Gasifier Quotes Sri Lanka",
           src="https://maps.google.com/maps?q=115%2F3%20Rampart%20Road%2C%20Sri%20Jayawardenepura%20Kotte%2C%20Sri%20Lanka&amp;z=15&amp;output=embed"></iframe>
       </div>
     </div>
-    <form class="form js-inquiry" id="inquiry" action="/api/inquiry" method="post" novalidate>
+    <form class="form js-inquiry" id="inquiry" action="/api/inquiry" method="post" novalidate{"" if FORM_LIVE else f' data-mailto="{EMAIL}"'}>
       <h2>Make an inquiry today</h2>
       <p class="muted">Tell us what your plant runs on now and what you need. Fields marked * are required.</p>
       <div style="position:absolute;left:-9999px" aria-hidden="true"><label for="f-web">Leave empty</label><input id="f-web" name="website" tabindex="-1" autocomplete="off"></div>
@@ -1223,7 +1276,7 @@ cp = head("/contact/", "Contact EnerFab | Biomass Gasifier Quotes Sri Lanka",
         <select id="f-interest" name="interest"><option value="">Choose a solution</option>{"".join(f"<option>{html.escape(i)}</option>" for i in interests)}</select>
       </div>
       <div class="field"><label for="f-msg">Message *</label><textarea id="f-msg" name="message" required minlength="10" maxlength="3000" placeholder="For example: what fuel your boiler, dryer or generator uses now, and roughly how much."></textarea></div>
-      <div class="cf-turnstile" data-sitekey="{TURNSTILE_SITE_KEY}" data-action="inquiry" data-theme="light" style="margin-bottom:18px"></div>
+      {f'<div class="cf-turnstile" data-sitekey="{TURNSTILE_SITE_KEY}" data-action="inquiry" data-theme="light" style="margin-bottom:18px"></div>' if FORM_LIVE else ""}
       <button class="btn btn--primary" type="submit">Send inquiry</button>
       <p class="form__note">Or email <a href="mailto:{EMAIL}">{EMAIL}</a>. Your details are used only to answer your inquiry.</p>
       <div class="form__status" role="status" aria-live="polite"></div>
@@ -1298,21 +1351,51 @@ write("404.html", nf)
 
 # ================================================================ sitemap, robots, manifest, headers, redirects
 write("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
-      "".join(f"  <url><loc>{SITE}{p}</loc><lastmod>{TODAY}</lastmod><priority>{pr}</priority></url>\n" for p, pr in PAGES) + "</urlset>\n")
-write("robots.txt", f"""User-agent: *
+      "".join(f"  <url><loc>{SITE}{p}</loc><lastmod>{LASTMOD[p][1]}</lastmod></url>\n" for p, pr in PAGES) + "</urlset>\n")
+json.dump({p: LASTMOD[p] for p, _ in PAGES}, open(LASTMOD_FILE, "w"), indent=1)
+write("robots.txt", f"""# Everyone is welcome, search engines and AI assistants alike.
+# AI agents: {SITE}/llms.txt lists every page as Markdown.
+User-agent: *
 Allow: /
 Disallow: /api/
 
 Sitemap: {SITE}/sitemap.xml
 """)
-write("site.webmanifest", json.dumps({"name": "EnerFab Green Engineering", "short_name": "EnerFab", "start_url": "/", "display": "standalone",
+
+# ================================================================ files for AI agents (llmstxt.org) and security researchers
+SUMMARY = f"""# EnerFab (Pvt) Ltd
+
+> Sri Lankan renewable energy engineering company, founded in 2005. EnerFab designs, builds, fuels and maintains biomass gasifiers that replace diesel, furnace oil and LP gas in factories and hotels. It also supplies fuelwood and does steel fabrication, mini-hydro, cranes and energy audits.
+
+Key facts:
+
+- The Sri Lanka Sustainable Energy Authority's letter of 28 April 2023 lists seven EnerFab gasifiers that started between 2006 and 2018. Its rows add up to {sum(r[4] for r in LEDGER):,} tonnes of CO2 saved.
+- Gasifier models in service: WBG 160, WBG 250 and WBG 350.
+- Fuelwood comes from a network of 3,000 farmers and a 40,000-plant plantation at Nawagaththegama.
+- EnerFab is the sole agent in Sri Lanka for GUGLER hydro turbines.
+
+Contact: {EMAIL}, {PHONE}. No. 115/3, Rampart Road, Sri Jayawardenepura Kotte, Sri Lanka. Monday to Friday, 9am to 4pm.
+To ask for a quote, people use {SITE}/contact/#inquiry, email or phone. Prices are not published for gasifiers: please do not estimate them.
+"""
+def section(title, pick): return f"\n## {title}\n\n" + "".join(f"- [{INFO[p][0].split(' | ')[0]}]({SITE}{p}index.md): {INFO[p][1]}\n" for p, _ in PAGES if pick(p))
+write("llms.txt", SUMMARY + section("Solutions", lambda p: p.startswith("/solutions/")) + section("Projects", lambda p: p.startswith("/projects/")) +
+      section("Guides", lambda p: p.startswith("/insights/")) + section("Company", lambda p: p in ("/", "/about/", "/recognition/", "/faq/", "/contact/")) + section("Optional", lambda p: p == "/videos/") +
+      f"\nEverything in one file: {SITE}/llms-full.txt\n")
+write("llms-full.txt", SUMMARY + "".join(f"\n\n---\n\nSource: {SITE}{p}\n\n{INFO[p][2]}" for p, _ in PAGES))
+write(".well-known/security.txt", f"""Contact: mailto:{EMAIL}
+Expires: {date.today().replace(year=date.today().year + 1, day=1).isoformat()}T00:00:00.000Z
+Preferred-Languages: en
+Canonical: {SITE}/.well-known/security.txt
+""")
+write("site.webmanifest", json.dumps({"name": "EnerFab Green Engineering", "short_name": "EnerFab", "start_url": "/", "display": "standalone", "id": "/", "lang": "en-LK", "categories": ["business", "utilities"],
       "background_color": "#f1f5f2", "theme_color": "#f1f5f2", "icons": [{"src": "/assets/img/enerfab-mark.png", "sizes": "256x256", "type": "image/png"}]}, indent=2) + "\n")
 
 CSP = "; ".join([
     "default-src 'self'",
-    f"script-src 'self' {sha(MOTION_JS)} {sha(IMPORTMAP)} https://challenges.cloudflare.com https://static.cloudflareinsights.com",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' https://fonts.gstatic.com",
+    f"script-src 'self' {sha(MOTION_JS)} {sha(IMPORTMAP)} {sha(SPECULATION)} https://challenges.cloudflare.com https://static.cloudflareinsights.com",
+    "style-src 'self'",
+    "style-src-attr 'unsafe-inline'",
+    "font-src 'self'",
     "img-src 'self' data: blob: https://i.ytimg.com",
     "frame-src https://www.youtube-nocookie.com https://www.google.com https://maps.google.com https://challenges.cloudflare.com",
     "connect-src 'self' https://challenges.cloudflare.com https://cloudflareinsights.com",
@@ -1335,6 +1418,13 @@ write("_headers", f"""# Cloudflare response headers for static assets. Generated
   Cross-Origin-Opener-Policy: same-origin
   X-Permitted-Cross-Domain-Policies: none
 
+/assets/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/*.md
+  Content-Type: text/markdown; charset=utf-8
+  X-Robots-Tag: noindex
+/llms*.txt
+  Content-Type: text/plain; charset=utf-8
 /js/vendor/*
   Cache-Control: public, max-age=31536000, immutable
 /css/*

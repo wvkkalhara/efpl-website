@@ -66,3 +66,15 @@ contact details blurred. Keep the originals in `new projects/`: that folder is i
   same scene that shows until the 3D starts.
 - Phones (760px and under) get their own layout: a bottom tab bar, a slide-up menu
   and rows you swipe sideways.
+
+## Speed, fallbacks and AI agents
+
+- The first screen is a still picture (`plant-still-tall.webp` on phones, `plant-still.webp` on wide screens). The 3D model replaces it when the page is idle. Data saver, no WebGL, a lost graphics context or a failed download keep the still.
+- Phones do not download GSAP or Lenis: their motion is CSS scroll-driven animation (end of `style.css`). Browsers without it show everything in place.
+- The font is hosted here (`assets/fonts/archivo.woff2`, weights 400 to 640, widths 84 to 112).
+- `tools/build.py` also writes a Markdown copy of every page (`index.md`), `llms.txt`, `llms-full.txt`, `robots.txt` and `.well-known/security.txt`. Rebuild at least once a year so security.txt does not expire.
+- `tools/lastmod.json` remembers when the words of each page last changed, for the sitemap. Commit it.
+
+### Turning on the inquiry form
+
+Until a real Turnstile site key is set, the form opens the visitor's email app instead of sending. To switch it on: create a Turnstile widget for enerfab.lk in Cloudflare, put its site key in `TURNSTILE_SITE_KEY` in `tools/build.py`, add the secrets `TURNSTILE_SECRET_KEY` and `RESEND_API_KEY` to the Worker in the Cloudflare dashboard, then rebuild and push.

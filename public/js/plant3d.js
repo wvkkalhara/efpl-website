@@ -44,6 +44,9 @@ function mount(el) {
   renderer.domElement.setAttribute('role', 'img');
   renderer.domElement.setAttribute('aria-label', '3D model of an EnerFab biomass gasifier plant: fuelwood, hopper, reactor, producer gas flame and engine.');
   el.appendChild(renderer.domElement);
+  // If the graphics chip gives up, go back to the still picture until it recovers.
+  renderer.domElement.addEventListener('webglcontextlost', (e) => { e.preventDefault(); renderer.domElement.style.display = 'none'; el.classList.add('no-3d'); });
+  renderer.domElement.addEventListener('webglcontextrestored', () => { renderer.domElement.style.display = ''; el.classList.remove('no-3d'); });
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -484,13 +487,11 @@ function mount(el) {
     let first = true, mx = 0, my = 0;
     if (!reduceMotion) window.addEventListener('pointermove', (e) => { mx = e.clientX / window.innerWidth - 0.5; my = e.clientY / window.innerHeight - 0.5; }, { passive: true });
     const smooth = (x) => x * x * (3 - 2 * x);
-    // Phones swipe sideways through the steps; larger screens scroll down through them.
-    const track = section && section.querySelector('.tour__steps');
+    // Phones: the scene fills the screen and the plant sits above the text.
     const phone = window.matchMedia('(max-width: 760px)');
     let lastInk = null;
     function progress() {
       if (!stepEls.length) return 0;
-      if (phone.matches) return track.scrollLeft / Math.max(1, stepEls[1].offsetLeft - stepEls[0].offsetLeft);
       const mid = window.innerHeight * 0.5;
       const centers = stepEls.map((s) => { const r = s.getBoundingClientRect(); return r.top + r.height / 2; });
       if (mid <= centers[0]) return 0;
@@ -502,17 +503,19 @@ function mount(el) {
     update = (dt) => {
       const p = Math.min(progress(), K.length - 1);
       const k = Math.min(Math.floor(p), K.length - 2), f = smooth(Math.min(1, p - k));
-      const swipe = phone.matches;
-      const portrait = !swipe && W / H < 0.9;
+      const full = phone.matches;
+      const portrait = !full && W / H < 0.9;
       setNight(smooth(Math.max(0, Math.min(1, 1.35 - 1.5 * Math.abs(p - 4)))));
       const dark = night > 0.45;
       if (dark !== lastInk) { lastInk = dark; section.classList.toggle('is-night', dark); window.dispatchEvent(new CustomEvent('tour:night', { detail: dark })); }
+      const fov = full ? 46 : 32;
+      if (camera.fov !== fov) { camera.fov = fov; camera.updateProjectionMatrix(); }
       pGoal.lerpVectors(K[k].p, K[k + 1].p, f);
       tGoal.lerpVectors(K[k].t, K[k + 1].t, f);
       // close-ups sit further back so the whole part stays in view
       // narrower landscape screens pull back too, so the plant still fits beside the text
-      const aspectPull = swipe ? 1.12 / Math.min(1, W / H) : portrait ? 1.55 : Math.max(1, 1.75 / (W / H));
-      const zoom = aspectPull * (1 + (swipe ? 0.25 : 0.5) * (1 - Math.abs(2 * (p / (K.length - 1)) - 1) ** 6));
+      const aspectPull = full ? 0.72 / Math.min(1, W / H) : portrait ? 1.55 : Math.max(1, 1.75 / (W / H));
+      const zoom = aspectPull * (1 + (full ? 0.12 : 0.5) * (1 - Math.abs(2 * (p / (K.length - 1)) - 1) ** 6));
       pGoal.sub(tGoal).multiplyScalar(zoom).add(tGoal);
       if (first || reduceMotion) { pCur.copy(pGoal); tCur.copy(tGoal); first = false; }
       const e = 1 - Math.pow(0.0015, dt);
@@ -521,7 +524,7 @@ function mount(el) {
       camera.position.x += mx * 0.6; camera.position.y -= my * 0.3;
       camera.lookAt(tCur);
       // keep the subject clear of the text: right of centre on wide screens, upper half on phones
-      if (swipe) camera.clearViewOffset();
+      if (full) camera.setViewOffset(W, H, 0, H * 0.16, W, H);
       else if (portrait) camera.setViewOffset(W, H, 0, H * 0.2, W, H);
       else camera.setViewOffset(W, H, -W * 0.25, 0, W, H);  // plant centred in the right half, clear of the text column
       const near = Math.round(p);
@@ -607,7 +610,7 @@ function mount(el) {
   resize();
 
   const clock = new THREE.Clock();
-  let visible = true, raf = 0, t = 0;
+  let visible = true, raf = 0, t = 0, drawn = 0, slow = 0;
   function frame() {
     raf = 0;
     if (!visible) return;
@@ -625,6 +628,15 @@ function mount(el) {
     const far = camera.position.length(); scene.fog.near = far + 4; scene.fog.far = far + 62;
     flame.rotation.y = Math.atan2(camera.position.x - FX, camera.position.z - FZ);
     renderer.render(scene, camera);
+    // Nothing that casts a shadow moves, so draw the shadows once.
+    if (++drawn === 4) renderer.shadowMap.autoUpdate = false;
+    // Slow phone or laptop: lower the resolution rather than drop frames.
+    slow += dt;
+    if (drawn % 45 === 0) {
+      const pr = renderer.getPixelRatio();
+      if (drawn > 60 && slow / 45 > 0.034 && pr > 0.8) { renderer.setPixelRatio(Math.max(0.75, pr * 0.78)); resize(); }
+      slow = 0;
+    }
     raf = requestAnimationFrame(frame);
   }
   new IntersectionObserver((en) => {

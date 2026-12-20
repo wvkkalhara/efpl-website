@@ -3,6 +3,12 @@
   "short_name": "EnerFab",
   "start_url": "/",
   "display": "standalone",
+  "id": "/",
+  "lang": "en-LK",
+  "categories": [
+    "business",
+    "utilities"
+  ],
   "background_color": "#f1f5f2",
   "theme_color": "#f1f5f2",
   "icons": [

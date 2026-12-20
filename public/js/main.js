@@ -7,8 +7,6 @@
   var root = document.documentElement;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia('(pointer: fine)').matches;
-  var hasGsap = !!(window.gsap && window.ScrollTrigger);
-  if (!hasGsap || reduce) root.classList.remove('motion');
   var motion = root.classList.contains('motion');
 
   /* ---------- header: solid after scroll, hides on scroll down ---------- */
@@ -73,11 +71,6 @@
     var paint = function () { root.classList.toggle('tour-night', night && tour.getBoundingClientRect().bottom > 80); };
     window.addEventListener('tour:night', function (e) { night = e.detail; paint(); });
     window.addEventListener('scroll', function () { if (night) paint(); }, { passive: true });
-    var strip = tour.querySelector('.tour__steps'), marks = tour.querySelectorAll('.tour__dots i');
-    strip.addEventListener('scroll', function () {
-      var k = Math.round(strip.scrollLeft / Math.max(1, strip.clientWidth));
-      marks.forEach(function (m, i) { m.classList.toggle('is-on', i === k); });
-    }, { passive: true });
   }
 
   /* ---------- divisions: pointing at a name shows its picture ---------- */
@@ -108,9 +101,10 @@
 
   /* ---------- YouTube facade: nothing loads from YouTube until play ---------- */
   document.querySelectorAll('.video[data-yt]').forEach(function (v) {
-    var btn = v.querySelector('button');
+    var btn = v.querySelector('.play');
     if (!btn) return;
-    btn.addEventListener('click', function () {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
       var f = document.createElement('iframe');
       f.src = 'https://www.youtube-nocookie.com/embed/' + encodeURIComponent(v.dataset.yt) + '?autoplay=1&rel=0';
       f.title = v.dataset.title || 'EnerFab video';
@@ -135,7 +129,7 @@
   }
   document.querySelectorAll('[data-open]').forEach(function (b) {
     var d = document.getElementById(b.dataset.open);
-    if (d && d.showModal) b.addEventListener('click', function () { d.showModal(); });
+    if (d && d.showModal) b.addEventListener('click', function (e) { e.preventDefault(); d.showModal(); });
   });
   document.querySelectorAll('.lightbox').forEach(function (d) {
     d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('.lightbox__close')) d.close(); });
@@ -180,6 +174,14 @@
       e.preventDefault();
       if (!form.reportValidity()) return;
       var d = new FormData(form);
+      if (form.dataset.mailto) {
+        var lines = [['Name', 'name'], ['Company', 'company'], ['Email', 'email'], ['Phone', 'phone'], ['Interested in', 'interest']]
+          .filter(function (f) { return d.get(f[1]); }).map(function (f) { return f[0] + ': ' + d.get(f[1]); });
+        window.location.href = 'mailto:' + form.dataset.mailto + '?subject=' + encodeURIComponent('Website inquiry' + (d.get('interest') ? ': ' + d.get('interest') : '')) +
+          '&body=' + encodeURIComponent(lines.join('\r\n') + '\r\n\r\n' + d.get('message'));
+        show('Your email app should open with the message ready. Press send there. If nothing opens, email ' + form.dataset.mailto + ' or call +94 11 288 8821.');
+        return;
+      }
       if (window.turnstile && !d.get('cf-turnstile-response')) { show('Please complete the security check above the button, then send again.'); return; }
       submit.disabled = true;
       show('Sending…');
@@ -196,8 +198,40 @@
 
   document.querySelectorAll('[data-year]').forEach(function (el) { el.textContent = new Date().getFullYear(); });
 
-  /* ======================= MOTION ======================= */
+  /* ---------- 3D plant: a still picture shows first; the model loads when it can ---------- */
+  var meta3d = document.querySelector('meta[name="plant3d"]');
+  if (meta3d) {
+    var wide = window.matchMedia('(min-width: 761px)').matches;
+    var saver = navigator.connection && (navigator.connection.saveData || /2g/.test(navigator.connection.effectiveType || ''));
+    var fail = function () { document.querySelectorAll('[data-plant3d]').forEach(function (el) { el.classList.add('no-3d'); }); };
+    var load3d = function () { import(meta3d.content).catch(fail); };
+    var idle = window.requestIdleCallback || function (f) { setTimeout(f, 200); };
+    if (saver) fail();                                   // slow or data-saving connection: keep the still
+    else if (document.querySelector('[data-tour]')) {
+      if (wide) load3d();
+      else if (document.readyState === 'complete') idle(load3d, { timeout: 1500 });
+      else window.addEventListener('load', function () { idle(load3d, { timeout: 1500 }); });
+    } else if ('IntersectionObserver' in window) {
+      var near = new IntersectionObserver(function (en) { if (en.some(function (x) { return x.isIntersecting; })) { near.disconnect(); load3d(); } }, { rootMargin: '700px' });
+      document.querySelectorAll('[data-plant3d]').forEach(function (el) { near.observe(el); });
+    } else load3d();
+  }
+
+  /* ======================= MOTION =======================
+     Phones use CSS scroll-driven animation (see style.css) and skip the
+     animation libraries entirely. Only wider screens download them. */
   if (!motion) {
+    if (!reduce && 'IntersectionObserver' in window) document.querySelectorAll('[data-count]').forEach(function (el) {
+      if (el.getBoundingClientRect().top < window.innerHeight) return;
+      var end = parseFloat(el.dataset.count), from = parseFloat(el.dataset.from || 0), plain = el.dataset.plain;
+      var put = function (n) { el.textContent = plain ? String(Math.round(n)) : Math.round(n).toLocaleString('en-US'); };
+      new IntersectionObserver(function (en, io) {
+        if (!en[0].isIntersecting) return;
+        io.disconnect();
+        var t0 = performance.now();
+        (function step(t) { var k = Math.min(1, Math.max(0, (t - t0) / 1500)); put(from + (end - from) * (1 - Math.pow(1 - k, 4))); if (k < 1) requestAnimationFrame(step); })(t0);
+      }, { threshold: 0.6 }).observe(el);
+    });
     window.addEventListener('scroll', function () { onScroll(window.scrollY); }, { passive: true });
     onScroll(window.scrollY);
     return;
@@ -205,7 +239,11 @@
 
   // Wait for web fonts (max 1.5 s) so split lines match the final layout.
   var fontsReady = document.fonts && document.fonts.ready ? Promise.race([document.fonts.ready, new Promise(function (r) { setTimeout(r, 1500); })]) : Promise.resolve();
-  fontsReady.then(startMotion);
+  var script = function (n) { return new Promise(function (ok, no) { var x = document.createElement('script'); x.src = '/js/vendor/' + n + '.min.js'; x.onload = ok; x.onerror = no; document.head.appendChild(x); }); };
+  script('gsap').then(function () { return Promise.all([script('ScrollTrigger'), script('SplitText'), script('lenis'), fontsReady]); }).then(startMotion).catch(function () {
+    root.classList.remove('motion');
+    window.addEventListener('scroll', function () { onScroll(window.scrollY); }, { passive: true });
+  });
   function startMotion() {
   var gsap = window.gsap, ST = window.ScrollTrigger;
   gsap.registerPlugin(ST);

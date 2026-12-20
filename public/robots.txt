@@ -1,3 +1,5 @@
+# Everyone is welcome, search engines and AI assistants alike.
+# AI agents: https://enerfab.lk/llms.txt lists every page as Markdown.
 User-agent: *
 Allow: /
 Disallow: /api/
