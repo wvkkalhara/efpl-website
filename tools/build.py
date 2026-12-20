@@ -25,7 +25,7 @@ SITE = "https://enerfab.lk"
 LEGACY = "https://efpl.org/"
 PHONE, TEL = "+94 11 288 8821", "+94112888821"
 PHONE_CA, TEL_CA = "+1 226 246 1363", "+12262461363"
-EMAIL, EMAIL_OLD = "info@enerfab.lk", "info@efpl.org"
+EMAIL = "info@efpl.org"
 # Cloudflare Turnstile site key. This default is Cloudflare's public TEST key
 # (always passes). Replace it with your real site key before launch.
 TURNSTILE_SITE_KEY = os.environ.get("TURNSTILE_SITE_KEY", "1x00000000000000000000AA")
@@ -1252,7 +1252,7 @@ cp = head("/contact/", "Contact EnerFab | Biomass Gasifier Quotes Sri Lanka",
       <ul class="contact-list">
         <li><b>Address</b><span>No. 115/3, Rampart Road,<br>Sri Jayawardenepura Kotte, Sri Lanka</span></li>
         <li><b>Phone</b><span><a href="tel:{TEL}">Sri Lanka: {PHONE}</a><br><a href="tel:{TEL_CA}">Canada: {PHONE_CA}</a></span></li>
-        <li><b>Email</b><span><a href="mailto:{EMAIL}">{EMAIL}</a><br><a href="mailto:{EMAIL_OLD}">{EMAIL_OLD}</a></span></li>
+        <li><b>Email</b><span><a href="mailto:{EMAIL}">{EMAIL}</a></span></li>
         <li><b>Hours</b><span>Monday to Friday, 9am to 4pm</span></li>
       </ul>
       <div class="map">

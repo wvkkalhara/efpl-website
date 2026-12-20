@@ -169,7 +169,7 @@
     var show = function (msg) { if (status) { status.textContent = msg; status.classList.add('is-visible'); } };
     var qs = new URLSearchParams(window.location.search);
     if (qs.get('sent')) show('Thank you. Your inquiry has been sent and our engineers will be in touch.');
-    if (qs.get('error')) show('Your inquiry could not be sent. Please email info@enerfab.lk or call +94 11 288 8821.');
+    if (qs.get('error')) show('Your inquiry could not be sent. Please email info@efpl.org or call +94 11 288 8821.');
     form.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!form.reportValidity()) return;
@@ -189,7 +189,7 @@
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || 'failed'); }); })
         .then(function () { form.reset(); show('Thank you. Your inquiry has been sent and our engineers will be in touch.'); if (window.turnstile) window.turnstile.reset(); })
         .catch(function (err) {
-          show((err && err.message && err.message !== 'failed' ? err.message + ' ' : '') + 'If it keeps failing, email info@enerfab.lk or call +94 11 288 8821.');
+          show((err && err.message && err.message !== 'failed' ? err.message + ' ' : '') + 'If it keeps failing, email info@efpl.org or call +94 11 288 8821.');
           if (window.turnstile) window.turnstile.reset();
         })
         .then(function () { submit.disabled = false; });

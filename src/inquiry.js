@@ -18,7 +18,7 @@
  * Environment variables (Worker > Settings > Variables and secrets):
  *  TURNSTILE_SECRET_KEY  (secret)  Turnstile secret key
  *  RESEND_API_KEY        (secret)  API key for https://resend.com (email delivery)
- *  MAIL_TO               e.g. info@enerfab.lk
+ *  MAIL_TO               e.g. info@efpl.org
  *  MAIL_FROM             e.g. "EnerFab Website <website@enerfab.lk>" (domain verified in Resend)
  *  ALLOW_PREVIEW_ORIGINS "true" to accept *.workers.dev preview origins
  */
@@ -135,7 +135,7 @@ export async function handleInquiry(request, env) {
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       from: env.MAIL_FROM,
-      to: [env.MAIL_TO || 'info@enerfab.lk'],
+      to: [env.MAIL_TO || 'info@efpl.org'],
       reply_to: data.email,
       subject: `Website inquiry${data.interest ? ' – ' + data.interest : ''} – ${subjectName}`,
       text,

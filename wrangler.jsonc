@@ -16,7 +16,7 @@
   // Non-secret settings for the inquiry form. Secrets (TURNSTILE_SECRET_KEY,
   // RESEND_API_KEY) are added in the dashboard under Settings > Variables and secrets.
   "vars": {
-    "MAIL_TO": "info@enerfab.lk",
+    "MAIL_TO": "info@efpl.org",
     "MAIL_FROM": "EnerFab Website <website@enerfab.lk>"
   }
 }
